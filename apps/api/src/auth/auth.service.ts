@@ -9,6 +9,7 @@ import type { Role } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { jwtAccessSecret } from './secrets';
 
 @Injectable()
 export class AuthService {
@@ -38,10 +39,7 @@ export class AuthService {
   private async issueTokens(userId: string, email: string, role: string) {
     const payload = { sub: userId, email, role };
     const accessToken = await this.jwt.signAsync(payload, {
-      // Fallback matches JwtStrategy so signing & verifying stay consistent even
-      // if JWT_ACCESS_SECRET isn't set (otherwise jsonwebtoken throws
-      // 'secretOrPrivateKey must have a value' and login fails with a 500).
-      secret: process.env.JWT_ACCESS_SECRET ?? 'change-me-access-secret',
+      secret: jwtAccessSecret(),
       expiresIn: process.env.JWT_ACCESS_TTL ?? '15m',
     });
 
@@ -169,6 +167,8 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (user?.role === 'SUPER_ADMIN' && role !== 'SUPER_ADMIN') await this.assertNotLastAdmin(userId);
     await this.prisma.user.update({ where: { id: userId }, data: { role } });
+    // Force a fresh login so no long-lived session keeps the old role.
+    await this.revokeTokens(userId);
     return { success: true };
   }
 

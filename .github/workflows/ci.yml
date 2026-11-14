@@ -57,6 +57,8 @@ jobs:
       API_PORT: '47600'
       HOST: 127.0.0.1
       JWT_ACCESS_SECRET: e2e-access-secret
+      # Each e2e test signs in (plus retries); lift the per-IP auth throttle.
+      AUTH_RATE_LIMIT_MAX: '1000'
       E2E_BASE_URL: http://localhost:3000
       E2E_NO_SERVER: '1' # the workflow starts the stack itself; Playwright just drives it
     steps:

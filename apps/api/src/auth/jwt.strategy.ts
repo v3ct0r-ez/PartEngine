@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { PrismaService } from '../prisma/prisma.service';
+import { jwtAccessSecret } from './secrets';
 
 export interface JwtPayload {
   sub: string; // user id
@@ -10,16 +12,24 @@ export interface JwtPayload {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor() {
+  constructor(private readonly prisma: PrismaService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_ACCESS_SECRET ?? 'change-me-access-secret',
+      secretOrKey: jwtAccessSecret(),
     });
   }
 
-  // Whatever is returned here becomes `request.user`.
+  // Whatever is returned here becomes `request.user`. The role and active flag
+  // are read from the DB on every request (not trusted from the token claims),
+  // so deactivating or demoting a user takes effect immediately rather than
+  // when their access token expires.
   async validate(payload: JwtPayload) {
-    return { id: payload.sub, email: payload.email, role: payload.role };
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, role: true, isActive: true },
+    });
+    if (!user || !user.isActive) throw new UnauthorizedException();
+    return { id: user.id, email: user.email, role: user.role };
   }
 }

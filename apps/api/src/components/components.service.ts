@@ -25,6 +25,13 @@ const RELATION_SORT_FIELDS: Record<string, 'category' | 'manufacturer'> = {
   manufacturer: 'manufacturer',
 };
 
+/** Keep only the parameter keys the category actually defines — unknown keys
+ * would otherwise be stored verbatim in the JSONB column (unvalidated data). */
+function pickKnownParams(fields: FieldTemplate[], params: Record<string, unknown>) {
+  const known = new Set(fields.map((f) => f.key));
+  return Object.fromEntries(Object.entries(params).filter(([k]) => known.has(k)));
+}
+
 /** Collapse per-location stockLevels into a single `onHand` total (and drop the
  * raw rows from the payload) so the list can show a warehouse-quantity column. */
 function withOnHand<T extends { stockLevels?: { quantity: unknown }[] }>(items: T[]) {
@@ -69,7 +76,7 @@ export class ComponentsService {
 
   async create(dto: CreateComponentDto, userId?: string) {
     const fields = await this.fieldsFor(dto.categoryId);
-    const params = dto.parameters ?? {};
+    const params = pickKnownParams(fields, dto.parameters ?? {});
 
     const errors = validateParameters(fields, params);
     if (errors.length) throw new BadRequestException({ message: 'Validation failed', errors });
@@ -141,10 +148,11 @@ export class ComponentsService {
     const categoryId = dto.categoryId ?? existing.categoryId;
     // If parameters (or the category) change, validate + reproject them.
     const reproject = dto.parameters !== undefined || dto.categoryId !== undefined;
-    const params = (dto.parameters ?? (existing.parameters as Record<string, unknown>)) ?? {};
+    let params = (dto.parameters ?? (existing.parameters as Record<string, unknown>)) ?? {};
 
     if (reproject) {
       const fields = await this.fieldsFor(categoryId);
+      params = pickKnownParams(fields, params);
       const errors = validateParameters(fields, params);
       if (errors.length) throw new BadRequestException({ message: 'Validation failed', errors });
     }

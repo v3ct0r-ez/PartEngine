@@ -1,7 +1,49 @@
 import path from 'node:path';
 
+const isDev = process.env.NODE_ENV !== 'production';
+// API calls are same-origin (/api proxy); allow an explicit cross-origin API
+// only if one is baked in at build time.
+let apiOrigin = '';
+try {
+  if (process.env.NEXT_PUBLIC_API_URL) apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL).origin;
+} catch {
+  /* ignore malformed value */
+}
+
+/**
+ * Content-Security-Policy: limits what an injected script could do (no remote
+ * scripts, no exfiltration to other hosts, no framing). Next.js App Router
+ * emits inline bootstrap scripts, hence 'unsafe-inline' for scripts; dev mode
+ * additionally needs 'unsafe-eval' for fast refresh.
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "media-src 'self' blob:",
+  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ''}${isDev ? ' ws: wss:' : ''}`,
+  "frame-src 'self' blob: data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const securityHeaders = [
+  { key: 'Content-Security-Policy', value: csp },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
   output: 'standalone',
   // Trace from the monorepo root so the standalone bundle includes all
   // dependencies (incl. Next's own, e.g. styled-jsx) with a resolvable layout —

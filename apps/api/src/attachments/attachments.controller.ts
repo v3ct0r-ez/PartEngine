@@ -13,7 +13,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Roles } from '../auth/roles.decorator';
-import { AttachmentsService, type UploadedFile as PeFile } from './attachments.service';
+import { AttachmentsService, safeContentType, type UploadedFile as PeFile } from './attachments.service';
 
 @ApiTags('attachments')
 @ApiBearerAuth()
@@ -37,8 +37,18 @@ export class AttachmentsController {
   @Get('attachments/:id/download')
   async download(@Param('id') id: string, @Res() res: Response) {
     const { att, buffer } = await this.attachments.getForDownload(id);
-    res.setHeader('Content-Type', att.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(att.fileName)}"`);
+    // Re-sanitise (also covers rows stored before type whitelisting) and never
+    // let the browser sniff or execute the content: only PDFs/raster images are
+    // shown inline, everything else is a download; a sandbox CSP blocks scripts.
+    const type = safeContentType(att.contentType);
+    const inline = type === 'application/pdf' || type.startsWith('image/');
+    res.setHeader('Content-Type', type);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+    res.setHeader(
+      'Content-Disposition',
+      `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(att.fileName)}`,
+    );
     res.send(buffer);
   }
 

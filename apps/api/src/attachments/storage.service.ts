@@ -11,8 +11,15 @@ import * as path from 'node:path';
 export class StorageService {
   private readonly dir = process.env.STORAGE_DIR || path.join(process.cwd(), 'storage');
 
+  /** Resolve a storage key to an absolute path, refusing anything that escapes
+   *  the storage root (defence in depth against path traversal). */
   private full(key: string) {
-    return path.join(this.dir, key);
+    const root = path.resolve(this.dir);
+    const p = path.resolve(root, key);
+    if (p !== root && !p.startsWith(root + path.sep)) {
+      throw new Error('Invalid storage key');
+    }
+    return p;
   }
 
   async save(key: string, data: Buffer): Promise<void> {

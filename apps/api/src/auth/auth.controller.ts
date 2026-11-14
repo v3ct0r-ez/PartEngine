@@ -1,11 +1,18 @@
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Role } from '@prisma/client';
 import { IsBoolean, IsEmail, IsIn, IsString, MinLength } from 'class-validator';
 import { AuthService } from './auth.service';
 import { Public, Roles } from './roles.decorator';
 
 const ROLES: Role[] = ['SUPER_ADMIN', 'WAREHOUSE_MANAGER', 'TECHNICIAN', 'PURCHASING', 'VIEWER'];
+
+/** Tight per-IP limit on credential endpoints (brute-force / spraying guard),
+ *  much stricter than the global API limit. */
+const AUTH_THROTTLE = {
+  default: { limit: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10), ttl: 60_000 },
+};
 
 class LoginDto {
   @IsEmail() email: string;
@@ -63,12 +70,14 @@ export class AuthController {
 
   /** Create the first administrator (only when no user exists). */
   @Public()
+  @Throttle(AUTH_THROTTLE)
   @Post('setup')
   setup(@Body() dto: SetupDto) {
     return this.auth.setup(dto);
   }
 
   @Public()
+  @Throttle(AUTH_THROTTLE)
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto.email, dto.password);

@@ -1,8 +1,26 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AttachmentKind } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from './storage.service';
+
+/** Content types we store/serve as-is; anything else becomes a generic binary
+ *  (prevents serving attacker-supplied text/html or SVG with script). */
+const SAFE_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'text/plain',
+  'text/csv',
+  'application/zip',
+]);
+export function safeContentType(mimetype: string): string {
+  const t = (mimetype || '').toLowerCase().split(';')[0].trim();
+  return SAFE_TYPES.has(t) ? t : 'application/octet-stream';
+}
 
 export interface UploadedFile {
   originalname: string;
@@ -28,15 +46,18 @@ export class AttachmentsService {
     const component = await this.prisma.component.findUnique({ where: { id: componentId } });
     if (!component) throw new NotFoundException('Component not found');
 
-    const storageKey = `${componentId}/${randomUUID()}-${file.originalname}`.replace(/\s+/g, '_');
+    // The storage key never contains client input (the original filename is
+    // attacker-controlled and could carry "../" segments); it lives in the DB only.
+    const storageKey = `${componentId}/${randomUUID()}`;
     await this.storage.save(storageKey, file.buffer);
 
+    const contentType = safeContentType(file.mimetype);
     return this.prisma.attachment.create({
       data: {
         componentId,
-        kind: this.kindFor(file.mimetype),
-        fileName: file.originalname,
-        contentType: file.mimetype,
+        kind: this.kindFor(contentType),
+        fileName: path.basename(file.originalname).slice(0, 255) || 'file',
+        contentType,
         sizeBytes: file.size,
         storageKey,
       },

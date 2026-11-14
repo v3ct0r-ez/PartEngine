@@ -254,11 +254,26 @@ function createMainWindow() {
     },
   });
 
-  // Open external links in the system browser, never inside the app shell.
+  // Open external links in the system browser, never inside the app shell —
+  // and only web URLs: file://, smb://, custom schemes etc. could reach local
+  // files or invoke OS protocol handlers if web content were ever compromised.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    if (isWebUrl(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  // The preload bridge (settings, updater, print…) must only ever be reachable
+  // by the local UI: block top-frame navigation to any other origin.
+  const appOrigin = new URL(services!.webUrl).origin;
+  const guardNav = (e: Electron.Event, url: string) => {
+    let origin = '';
+    try { origin = new URL(url).origin; } catch { /* invalid → block */ }
+    if (origin !== appOrigin) {
+      e.preventDefault();
+      if (isWebUrl(url)) void shell.openExternal(url);
+    }
+  };
+  mainWindow.webContents.on('will-navigate', guardNav);
+  mainWindow.webContents.on('will-redirect', guardNav);
 
   mainWindow.loadURL(services!.webUrl);
   mainWindow.once('ready-to-show', () => {
@@ -303,6 +318,16 @@ function createTray() {
       { label: 'Esci', click: () => app.quit() },
     ]),
   );
+}
+
+/** True only for http(s) URLs — the only kind we ever hand to the OS. */
+function isWebUrl(url: string): boolean {
+  try {
+    const p = new URL(url).protocol;
+    return p === 'http:' || p === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 function firstLanIp(): string {
