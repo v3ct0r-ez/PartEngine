@@ -1,6 +1,6 @@
 'use client';
 
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@/lib/api';
+import { getMe, listNotifications, markAllNotificationsRead, markNotificationRead } from '@/lib/api';
 import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -32,6 +32,11 @@ export function NotificationsBell() {
     refetchInterval: 60_000,
     retry: false,
   });
+
+  // Acknowledging is org-wide, so only stock/purchasing roles may do it (the API
+  // enforces this too); others just see the list.
+  const me = useQuery({ queryKey: ['me'], queryFn: getMe });
+  const canAck = ['SUPER_ADMIN', 'WAREHOUSE_MANAGER', 'PURCHASING'].includes(me.data?.role ?? '');
 
   const read = useMutation({
     mutationFn: markNotificationRead,
@@ -69,9 +74,11 @@ export function NotificationsBell() {
         <div className="absolute right-0 z-10 mt-1 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-background shadow-lg">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <span className="text-sm font-medium">Notifiche</span>
-            <button onClick={() => readAll.mutate()} className="text-xs text-primary hover:underline">
-              Segna tutte lette
-            </button>
+            {canAck && (
+              <button onClick={() => readAll.mutate()} className="text-xs text-primary hover:underline">
+                Segna tutte lette
+              </button>
+            )}
           </div>
           {(data ?? []).length === 0 && (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">
@@ -81,8 +88,9 @@ export function NotificationsBell() {
           {data?.map((n) => (
             <button
               key={n.id}
-              onClick={() => read.mutate(n.id)}
-              className={`flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left text-sm hover:bg-muted ${n.isRead ? 'opacity-50' : ''}`}
+              onClick={() => { if (canAck && !n.isRead) read.mutate(n.id); }}
+              disabled={!canAck}
+              className={`flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left text-sm ${canAck ? 'hover:bg-muted' : 'cursor-default'} ${n.isRead ? 'opacity-50' : ''}`}
             >
               <span className={`rounded-full border border-current/30 px-2 py-0.5 text-xs font-semibold ${KIND_STYLES[n.kind] ?? ''}`}>{KIND_LABEL[n.kind] ?? n.kind.replace(/_/g, ' ')}</span>
               <span>{n.message}</span>

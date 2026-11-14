@@ -50,6 +50,9 @@ export interface PartEngineBridge {
     label: (html: string) => Promise<{ ok: boolean; error?: string }>;
     listPrinters: () => Promise<DesktopPrinter[]>;
   };
+  attachments?: {
+    openNext: () => Promise<void>;
+  };
 }
 
 declare global {

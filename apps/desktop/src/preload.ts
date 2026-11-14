@@ -42,4 +42,9 @@ contextBridge.exposeInMainWorld('partengine', {
     /** List the installed printers (name + default flag). */
     listPrinters: () => ipcRenderer.invoke('print:listPrinters'),
   },
+  attachments: {
+    /** Mark the next download as an attachment to open in the default viewer
+     *  (instead of the usual "Save as" dialog). */
+    openNext: () => ipcRenderer.invoke('download:openNext'),
+  },
 });

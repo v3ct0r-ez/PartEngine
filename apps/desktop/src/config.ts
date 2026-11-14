@@ -65,26 +65,38 @@ export function writeUserSettings(s: UserSettings): void {
   fs.writeFileSync(settingsFilePath(), JSON.stringify(s, null, 2));
 }
 
-/** Load (or generate once) per-install JWT secrets, persisted in app data so
- * tokens stay valid across restarts. Without a secret the API can't sign JWTs
- * ('secretOrPrivateKey must have a value') and login fails. */
-function loadOrCreateSecrets(): { access: string; refresh: string } {
+/** Password of clusters created before per-install DB passwords existed. */
+const LEGACY_PG_PASSWORD = 'partengine-local';
+
+type Secrets = { access: string; refresh: string; pg: string };
+
+/** Load (or generate once) per-install secrets, persisted (0600) in app data:
+ * the JWT signing secrets and the embedded Postgres password. A fresh install
+ * gets a random DB password; an existing cluster (initialised with the old
+ * fixed password) keeps it, otherwise the app could no longer connect. */
+function loadOrCreateSecrets(dataDir: string): Secrets {
   const file = path.join(app.getPath('userData'), 'secrets.json');
+  let stored: Partial<Secrets> = {};
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    stored = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
-    const secrets = {
-      access: randomBytes(48).toString('hex'),
-      refresh: randomBytes(48).toString('hex'),
-    };
+    /* first run (or unreadable) → generate below */
+  }
+  const clusterExists = fs.existsSync(path.join(dataDir, 'PG_VERSION'));
+  const secrets: Secrets = {
+    access: stored.access || randomBytes(48).toString('hex'),
+    refresh: stored.refresh || randomBytes(48).toString('hex'),
+    pg: stored.pg || (clusterExists ? LEGACY_PG_PASSWORD : randomBytes(24).toString('hex')),
+  };
+  if (secrets.access !== stored.access || secrets.refresh !== stored.refresh || secrets.pg !== stored.pg) {
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(secrets), { mode: 0o600 });
     } catch {
       /* fall back to ephemeral secrets if the file can't be written */
     }
-    return secrets;
   }
+  return secrets;
 }
 
 export function loadConfig(): DesktopConfig {
@@ -94,7 +106,6 @@ export function loadConfig(): DesktopConfig {
   const webPort = Number(process.env.PARTENGINE_WEB_PORT ?? 47700);
   const pgPort = Number(process.env.PARTENGINE_PG_PORT ?? 47532);
   const pgUser = 'partengine';
-  const pgPassword = 'partengine-local';
   const pgDatabase = 'partengine';
 
   const userData = app.getPath('userData');
@@ -104,7 +115,8 @@ export function loadConfig(): DesktopConfig {
   const storageDir = settings.storageDir || path.join(userData, 'attachments');
   const backupDir = settings.backupDir || '';
   const backupKeep = settings.backupKeep ?? 10;
-  const secrets = loadOrCreateSecrets();
+  const secrets = loadOrCreateSecrets(dataDir);
+  const pgPassword = secrets.pg;
 
   return {
     isPackaged,

@@ -44,3 +44,23 @@
 - `pnpm` lockfile + `pnpm audit` in CI; Dependabot; SAST on PRs.
 - Containers run as non-root, minimal base images, pinned digests.
 ```
+
+## Hardening (security audit, 2026-11)
+
+Required/relevant configuration after the audit fixes:
+
+| Setting | Where | Notes |
+|---|---|---|
+| `JWT_ACCESS_SECRET` | API env | **Required**, ≥16 chars, not a `change-me…` placeholder — the API refuses to start otherwise (no hardcoded fallback). Desktop generates it per install. |
+| `WEB_ORIGIN` | API env | Explicit CORS allow-list; arbitrary origins are never reflected. |
+| `ENABLE_SWAGGER` | API env | `/api/docs` is served only when `true` (keep off in production). |
+| `AUTH_RATE_LIMIT_MAX` | API env | Login/setup attempts per IP per minute (default 10). |
+
+Behaviour worth knowing:
+- **Attachments**: stored under a random key (never the client filename); storage refuses paths outside `STORAGE_DIR`; only whitelisted content types are kept (others → `application/octet-stream`); downloads send `nosniff` + a sandbox CSP and only PDFs/images render inline.
+- **Sessions**: role and active flag are re-read from the DB on every request; role changes, deactivation and password changes revoke refresh tokens.
+- **Web**: CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`.
+- **Desktop**: per-install random Postgres password (existing clusters keep the legacy one); external links only `http(s)`; navigation locked to the local UI origin; data/backup folders only via the native picker; attachments open in the OS viewer only for viewer-safe types (never executed); print window has a strict CSP.
+- **CSV exports**: text cells starting with `= + - @` are prefixed with `'` (formula-injection guard).
+- **Notifications**: acknowledging (org-wide) is limited to SUPER_ADMIN / WAREHOUSE_MANAGER / PURCHASING.
+- **Dev compose** (`infra/docker-compose.yml`): ports bound to 127.0.0.1, no anonymous bucket access — dev credentials only, never deploy as-is.

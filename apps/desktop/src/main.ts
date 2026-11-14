@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, Tray } from 'electron';
+import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { BackupService } from './backup';
@@ -98,20 +99,34 @@ async function bootstrap() {
   await services.start(); // API (health-gated) then Next.js
   progress('Apertura applicazione…');
   progressDone();
+  registerDownloads();
   createMainWindow();
   createTray();
   updater.init(cfg.isPackaged); // electron-updater (GitHub Releases, NSIS)
   log('PartEngine is ready.');
 }
 
+/** Folders chosen by the user through the native picker (trusted input). */
+const pickedFolders = new Set<string>();
+
 // Validate a renderer-supplied settings patch into a safe UserSettings subset.
 function sanitizeSettings(patch: unknown): UserSettings {
   const out: UserSettings = {};
   if (typeof patch !== 'object' || patch === null) return out;
   const p = patch as Record<string, unknown>;
+  const current = readUserSettings();
   for (const key of ['dataDir', 'storageDir', 'backupDir'] as const) {
     const v = p[key];
-    if (typeof v === 'string' && v.trim() && path.isAbsolute(v)) out[key] = v;
+    // Turning backups off ('' = disabled) is always safe to allow.
+    if (key === 'backupDir' && v === '') {
+      out.backupDir = '';
+      continue;
+    }
+    if (typeof v !== 'string' || !v.trim() || !path.isAbsolute(v)) continue;
+    // Only accept a folder the user actually picked in the native dialog this
+    // session (or the unchanged current value): renderer content alone can't
+    // redirect the database or the full cold backup to an arbitrary path.
+    if (pickedFolders.has(path.resolve(v)) || v === current[key]) out[key] = v;
   }
   if (p.backupKeep !== undefined) {
     const n = Math.floor(Number(p.backupKeep));
@@ -160,7 +175,9 @@ function registerIpc() {
   });
   ipcMain.handle('settings:pickFolder', async () => {
     const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] });
-    return r.canceled ? null : r.filePaths[0];
+    if (r.canceled || !r.filePaths[0]) return null;
+    pickedFolders.add(path.resolve(r.filePaths[0]));
+    return r.filePaths[0];
   });
   ipcMain.handle('settings:openPath', (_e, p: unknown) => {
     // Only allow opening the directories we actually expose to the renderer,
@@ -187,8 +204,13 @@ function registerIpc() {
     if (typeof html !== 'string') return { ok: false, error: 'invalid html' };
     const deviceName = readUserSettings().printerName || undefined; // empty → system default
     const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+    // The label is self-contained (inline CSS + data: QR image). A strict CSP
+    // stops renderer-supplied HTML from loading/beaconing remote resources.
+    const csp =
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">`;
+    const safeHtml = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + csp) : csp + html;
     try {
-      await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+      await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(safeHtml));
       await new Promise((r) => setTimeout(r, 200)); // let the QR/logo image paint
       await new Promise<void>((resolve, reject) => {
         win.webContents.print(
@@ -318,6 +340,38 @@ function createTray() {
       { label: 'Esci', click: () => app.quit() },
     ]),
   );
+}
+
+/** Extensions safe to open with the OS default app (viewers, not executables). */
+const OPENABLE_EXT = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.txt', '.csv']);
+
+/**
+ * Attachments opened from the UI arrive as renderer downloads (blob: URLs can't
+ * be handed to the OS). Save them to a temp folder, then open viewer-safe types
+ * with the default app; anything else is only revealed in its folder — never
+ * launched — so an uploaded executable can't run on a click.
+ */
+function registerDownloads() {
+  // One-shot flag set by the UI right before an attachment download; any other
+  // download (e.g. CSV reports) keeps Electron's normal "Save as" dialog.
+  let openNext = false;
+  ipcMain.handle('download:openNext', () => {
+    openNext = true;
+  });
+  session.defaultSession.on('will-download', (_e, item) => {
+    if (!openNext) return;
+    openNext = false;
+    const dir = path.join(app.getPath('temp'), 'PartEngine-attachments');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = path.basename(item.getFilename()).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'allegato';
+    const dest = path.join(dir, `${Date.now()}-${name}`);
+    item.setSavePath(dest);
+    item.once('done', (_ev, state) => {
+      if (state !== 'completed') return;
+      if (OPENABLE_EXT.has(path.extname(dest).toLowerCase())) void shell.openPath(dest);
+      else shell.showItemInFolder(dest);
+    });
+  });
 }
 
 /** True only for http(s) URLs — the only kind we ever hand to the OS. */

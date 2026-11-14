@@ -21,11 +21,15 @@ export class NotificationsController {
     return this.notifications.evaluateAll();
   }
 
+  // Notifications are org-wide, so acknowledging one hides it for everyone:
+  // only roles that act on stock/orders may do it (not viewers/technicians).
+  @Roles('SUPER_ADMIN', 'WAREHOUSE_MANAGER', 'PURCHASING')
   @Post(':id/read')
   markRead(@Param('id') id: string) {
     return this.notifications.markRead(id);
   }
 
+  @Roles('SUPER_ADMIN', 'WAREHOUSE_MANAGER', 'PURCHASING')
   @Post('read-all')
   markAllRead() {
     return this.notifications.markAllRead();

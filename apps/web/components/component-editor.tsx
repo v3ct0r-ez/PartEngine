@@ -446,7 +446,7 @@ function AttachmentsPanel({
       <ul className="space-y-1 text-sm">
         {files.map((a) => (
           <li key={a.id} className="flex items-center gap-2">
-            <button type="button" onClick={() => openAttachment(a.id)} className="text-primary hover:underline">
+            <button type="button" onClick={() => openAttachment(a.id, a.fileName)} className="text-primary hover:underline">
               {a.fileName}
             </button>
             <span className="text-xs text-muted-foreground">{(a.sizeBytes / 1024).toFixed(0)} KB · {a.kind}</span>

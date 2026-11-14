@@ -713,12 +713,26 @@ export function deleteAttachment(id: string) {
   return request<{ deleted: boolean }>(`/attachments/${id}`, { method: 'DELETE' });
 }
 /** Fetch (with auth) and open an attachment in a new tab. */
-export async function openAttachment(id: string) {
+export async function openAttachment(id: string, fileName = 'allegato') {
   const res = await withAuthRetry(() =>
     fetch(`${BASE}/api/attachments/${id}/download`, { headers: authHeaders() }),
   );
   if (!res.ok) throw new Error('Download non riuscito');
   const url = URL.createObjectURL(await res.blob());
+  if (typeof window !== 'undefined' && window.partengine?.attachments) {
+    // Desktop: a blob: URL can't be handed to the OS. Trigger a download instead;
+    // the main process saves it to a temp folder and opens it with the default
+    // viewer (safe types only — see will-download in the desktop main process).
+    await window.partengine.attachments.openNext();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
   window.open(url, '_blank');
 }
 

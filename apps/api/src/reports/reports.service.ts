@@ -4,8 +4,12 @@ import { PrismaService } from '../prisma/prisma.service';
 
 function toCsv(headers: string[], rows: (string | number | null | undefined)[][]): string {
   const esc = (v: string | number | null | undefined) => {
-    const s = String(v ?? '');
-    return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    let s = String(v ?? '');
+    // CSV/formula injection: Excel/LibreOffice execute text cells starting with
+    // = + - @ (or tab/CR). Prefix user text with ' so it stays plain text.
+    // Real numbers (e.g. a negative quantity) are left untouched.
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[",\n;\r\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers.join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
 }
