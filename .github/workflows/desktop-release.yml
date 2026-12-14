@@ -18,7 +18,13 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Full CI (unit + API integration tests, typecheck, e2e, packaging smoke):
+  # nothing is built or published unless it passes.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build-windows:
+    needs: ci
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

@@ -41,6 +41,9 @@ publish:
   provider: github
   owner: v3ct0r-ez
   repo: PartEngine
+  # Publish the GitHub Release directly (the default is a draft, which
+  # electron-updater ignores — clients would never see the update).
+  releaseType: release
 
 win:
   icon: static/icon.ico
