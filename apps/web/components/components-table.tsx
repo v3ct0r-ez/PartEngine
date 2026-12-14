@@ -5,7 +5,7 @@ import { listCategories, searchComponents, type Category, type ComponentRow } fr
 import { usePrefs } from '@/lib/preferences';
 import { useUiStore } from '@/lib/store';
 import { formatEngineering, parseQuantity } from '@partengine/core';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 type ValueField = { key: string; unit?: string | null };
@@ -21,12 +21,26 @@ export function ComponentsTable({ onRowClick }: { onRowClick?: (c: ComponentRow)
   const { query, category, ranges, sortField, sortDir, setSort } = useUiStore();
   const prefs = usePrefs();
 
-  const { data, isLoading, isError } = useQuery({
+  // Cursor pagination: pages are appended with "Carica altri" (the API returns
+  // the total on the first page), so the list never silently stops at pageSize.
+  const { data, isLoading, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['components', query, category, ranges, sortField, sortDir, prefs.pageSize],
-    queryFn: () =>
-      searchComponents({ q: query, categorySlug: category, ranges, sortField, sortDir, limit: prefs.pageSize }),
+    queryFn: ({ pageParam }) =>
+      searchComponents({
+        q: query,
+        categorySlug: category,
+        ranges,
+        sortField,
+        sortDir,
+        limit: prefs.pageSize,
+        cursor: pageParam ?? undefined,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
     placeholderData: keepPreviousData,
   });
+  const items = data?.pages.flatMap((p) => p.items) ?? [];
+  const total = data?.pages[0]?.total;
 
   // The active category's primary QUANTITY field drives the sortable "Valore"
   // column (unit-aware sort by magnitude on the server).
@@ -37,9 +51,12 @@ export function ComponentsTable({ onRowClick }: { onRowClick?: (c: ComponentRow)
   const columns = prefs.componentColumns;
   const colCount = columns.length;
 
-  if (isError) return <div className="p-4 text-sm text-red-500">Errore nel caricamento.</div>;
+  if (isError) {
+    return <div className="p-4 text-sm text-red-500">Errore nel caricamento: {(error as Error).message}</div>;
+  }
 
   return (
+    <div className="space-y-2">
     <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-sm">
       <table className="w-full text-sm">
         <thead className="border-b border-border bg-muted/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -62,7 +79,7 @@ export function ComponentsTable({ onRowClick }: { onRowClick?: (c: ComponentRow)
               </td>
             </tr>
           )}
-          {data?.items.map((c) => (
+          {items.map((c) => (
             <tr
               key={c.id}
               onClick={() => {
@@ -71,14 +88,22 @@ export function ComponentsTable({ onRowClick }: { onRowClick?: (c: ComponentRow)
                 if (window.getSelection()?.toString()) return;
                 onRowClick?.(c);
               }}
-              className={`border-t border-border transition-colors odd:bg-muted/20 hover:bg-primary/5 ${onRowClick ? 'cursor-pointer' : ''}`}
+              // Keyboard: rows are focusable (Tab) and open with Enter/Space.
+              tabIndex={onRowClick ? 0 : undefined}
+              onKeyDown={(e) => {
+                if (onRowClick && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onRowClick(c);
+                }
+              }}
+              className={`border-t border-border transition-colors odd:bg-muted/20 hover:bg-primary/5 focus:outline-none focus-visible:bg-primary/10 ${onRowClick ? 'cursor-pointer' : ''}`}
             >
               {columns.map((key) => (
                 <td key={key} className={`px-3 py-2 ${key === 'stock' || key === 'value' ? 'tabular-nums' : ''}`}>{cell(key, c, valueField)}</td>
               ))}
             </tr>
           ))}
-          {data && data.items.length === 0 && !isLoading && (
+          {data && items.length === 0 && !isLoading && (
             <tr>
               <td colSpan={colCount} className="px-3 py-6 text-center text-muted-foreground">
                 Nessun componente trovato.
@@ -87,6 +112,24 @@ export function ComponentsTable({ onRowClick }: { onRowClick?: (c: ComponentRow)
           )}
         </tbody>
       </table>
+    </div>
+      {items.length > 0 && (
+        <div className="flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
+          <span aria-live="polite">
+            {total != null ? `${items.length} di ${total} componenti` : `${items.length} componenti`}
+          </span>
+          {hasNextPage && (
+            <button
+              type="button"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-muted disabled:opacity-50"
+            >
+              {isFetchingNextPage ? 'Caricamento…' : 'Carica altri'}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -137,7 +180,7 @@ function Th({
 }) {
   const active = sortField === field;
   return (
-    <th className="px-3 py-2">
+    <th className="px-3 py-2" aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
       <button
         onClick={() => setSort(field)}
         className="flex items-center gap-1 hover:text-foreground"

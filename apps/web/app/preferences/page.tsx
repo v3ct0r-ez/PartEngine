@@ -11,7 +11,7 @@ import {
   useUpdatePrefs,
   type ComponentTab,
 } from '@/lib/preferences';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const card = 'space-y-4 rounded-lg border border-border p-5';
 const inp = 'rounded border border-border bg-background px-2 py-1.5 text-sm';
@@ -196,13 +196,18 @@ function LabelPrefsSection() {
     if (!dirty) setLab(prefs.label);
   }, [savedKey, dirty]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Preview updates immediately; the save is debounced so dragging a colour or
+  // toggling several options sends one request, not one per change.
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function set(patch: Partial<LabelPrefs>) {
     const next = { ...lab, ...patch };
     setDirty(true);
     setLab(next);
-    update.mutate({ label: next });
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => update.mutate({ label: next }), 400);
   }
   function reset() {
+    if (saveTimer.current) clearTimeout(saveTimer.current); // drop a pending debounced save
     setDirty(true);
     setLab(DEFAULT_LABEL_PREFS);
     update.mutate({ label: DEFAULT_LABEL_PREFS });
@@ -251,11 +256,9 @@ function LabelPrefsSection() {
         </label>
         <div className="flex items-center justify-end gap-2 text-sm">
           <span className="text-xs text-muted-foreground">Larghezza</span>
-          <input type="number" min={20} max={120} className={`${inp} w-20`} value={lab.widthMm}
-            onChange={(e) => set({ widthMm: Number(e.target.value) || lab.widthMm })} />
+          <NumInput min={20} max={120} className={`${inp} w-20`} value={lab.widthMm} onCommit={(n) => set({ widthMm: n })} />
           <span className="text-xs text-muted-foreground">× Altezza</span>
-          <input type="number" min={15} max={120} className={`${inp} w-20`} value={lab.heightMm}
-            onChange={(e) => set({ heightMm: Number(e.target.value) || lab.heightMm })} />
+          <NumInput min={15} max={120} className={`${inp} w-20`} value={lab.heightMm} onCommit={(n) => set({ heightMm: n })} />
           <span className="text-xs text-muted-foreground">mm</span>
         </div>
       </div>
@@ -263,11 +266,7 @@ function LabelPrefsSection() {
       {/* Margine interno */}
       <label className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Margine (mm)</span>
-        <input type="number" min={0} max={10} step={0.5} className={`${inp} w-24`} value={lab.marginMm}
-          onChange={(e) => {
-            const m = Number(e.target.value);
-            set({ marginMm: Number.isFinite(m) ? m : lab.marginMm });
-          }} />
+        <NumInput min={0} max={10} step={0.5} className={`${inp} w-24`} value={lab.marginMm} onCommit={(n) => set({ marginMm: n })} />
       </label>
 
       {/* QR */}
@@ -288,16 +287,11 @@ function LabelPrefsSection() {
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Dimensione QR (mm)</span>
-            <input type="number" min={8} max={Math.round(lab.heightMm - 2 * lab.marginMm)} className={`${inp} w-24`} value={lab.qrSizeMm}
-              onChange={(e) => set({ qrSizeMm: Number(e.target.value) || lab.qrSizeMm })} />
+            <NumInput min={8} max={Math.round(lab.heightMm - 2 * lab.marginMm)} className={`${inp} w-24`} value={lab.qrSizeMm} onCommit={(n) => set({ qrSizeMm: n })} />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Spazio QR–testo (mm)</span>
-            <input type="number" min={0} max={20} step={0.5} className={`${inp} w-24`} value={lab.gapMm}
-              onChange={(e) => {
-                const g = Number(e.target.value);
-                set({ gapMm: Number.isFinite(g) ? g : lab.gapMm });
-              }} />
+            <NumInput min={0} max={20} step={0.5} className={`${inp} w-24`} value={lab.gapMm} onCommit={(n) => set({ gapMm: n })} />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Correzione errori</span>
@@ -311,8 +305,7 @@ function LabelPrefsSection() {
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Zona di rispetto (moduli)</span>
-            <input type="number" min={0} max={8} step={1} className={`${inp} w-24`} value={lab.qrMarginModules}
-              onChange={(e) => set({ qrMarginModules: Math.round(Number(e.target.value)) })} />
+            <NumInput min={0} max={8} step={1} className={`${inp} w-24`} value={lab.qrMarginModules} onCommit={(n) => set({ qrMarginModules: Math.round(n) })} />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Colore moduli</span>
@@ -326,8 +319,7 @@ function LabelPrefsSection() {
           {lab.logoInQr && (
             <label className="flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">Dimensione logo (%)</span>
-              <input type="number" min={10} max={40} step={1} className={`${inp} w-24`} value={lab.qrLogoScale}
-                onChange={(e) => set({ qrLogoScale: Number(e.target.value) || lab.qrLogoScale })} />
+              <NumInput min={10} max={40} step={1} className={`${inp} w-24`} value={lab.qrLogoScale} onCommit={(n) => set({ qrLogoScale: n })} />
             </label>
           )}
           {lab.logoInQr && lab.qrEcLevel !== 'H' && (
@@ -370,13 +362,11 @@ function LabelPrefsSection() {
       </label>
       <label className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Dimensione testo Codice (mm)</span>
-        <input type="number" min={1.2} max={12} step={0.1} className={`${inp} w-24`} value={lab.codeFontMm}
-          onChange={(e) => { const n = Number(e.target.value); set({ codeFontMm: Number.isFinite(n) ? n : lab.codeFontMm }); }} />
+        <NumInput min={1.2} max={12} step={0.1} className={`${inp} w-24`} value={lab.codeFontMm} onCommit={(n) => set({ codeFontMm: n })} />
       </label>
       <label className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Dimensione testo Nome (mm)</span>
-        <input type="number" min={1} max={12} step={0.1} className={`${inp} w-24`} value={lab.nameFontMm}
-          onChange={(e) => { const n = Number(e.target.value); set({ nameFontMm: Number.isFinite(n) ? n : lab.nameFontMm }); }} />
+        <NumInput min={1} max={12} step={0.1} className={`${inp} w-24`} value={lab.nameFontMm} onCommit={(n) => set({ nameFontMm: n })} />
       </label>
       <label className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Adatta il Nome allo spazio (se senza Codice)</span>
@@ -405,5 +395,57 @@ function LabelPrefsSection() {
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Number field that can be cleared while typing: it commits on blur or Enter
+ * (clamped to min/max), and reverts if the text isn't a number.
+ */
+function NumInput({
+  value,
+  onCommit,
+  min,
+  max,
+  step,
+  className,
+  ...rest
+}: {
+  value: number;
+  onCommit: (n: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  className?: string;
+  'aria-label'?: string;
+}) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = Number(text.replace(',', '.'));
+    if (text.trim() === '' || !Number.isFinite(n)) {
+      setText(String(value));
+      return;
+    }
+    const clamped = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
+    setText(String(clamped));
+    if (clamped !== value) onCommit(clamped);
+  };
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      min={min}
+      max={max}
+      step={step}
+      className={className}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+      }}
+      {...rest}
+    />
   );
 }

@@ -6,7 +6,7 @@ import { AuthGate } from '@/components/auth-gate';
 import { SideNav } from '@/components/side-nav';
 import { DesktopTitleBar } from '@/components/desktop-titlebar';
 import { DialogHost } from '@/components/ui-dialogs';
-import { ErrorBoundary } from '@/components/error-boundary';
+import { RouteErrorBoundary } from '@/components/error-boundary';
 import { Logo } from '@/components/logo';
 import { NotificationsBell } from '@/components/notifications-bell';
 import { SoundSync } from '@/components/sound-sync';
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <AccountMenu />
               </div>
               <main className="p-6">
-                <ErrorBoundary>{children}</ErrorBoundary>
+                <RouteErrorBoundary>{children}</RouteErrorBoundary>
               </main>
             </div>
           </div>

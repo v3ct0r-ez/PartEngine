@@ -20,7 +20,8 @@ import {
   validateParameters,
   type FieldTemplate,
 } from '@partengine/core';
-import { confirmDialog, promptDialog } from '@/components/ui-dialogs';
+import { Modal } from '@/components/modal';
+import { confirmDialog, promptDialog, toast } from '@/components/ui-dialogs';
 import { InfoDot } from '@/components/info-dot';
 import { lookupAcronym } from '@/lib/glossary';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,11 +46,14 @@ export function ComponentEditor({
   component,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   categories: Category[];
   component?: EditingComponent | null;
   onClose: () => void;
   onSaved: () => void;
+  /** Called after a successful delete (defaults to onSaved). */
+  onDeleted?: () => void;
 }) {
   const editing = !!component;
   const leaves = categories.filter((c) => !c.isGroup);
@@ -270,7 +274,7 @@ export function ComponentEditor({
     setBusy(true);
     try {
       await deleteComponent(component!.id);
-      onSaved();
+      (onDeleted ?? onSaved)();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -278,13 +282,20 @@ export function ComponentEditor({
     }
   }
 
+  // Closing a NEW component after a file was attached: the component already
+  // exists (it had to, to hold the attachment) — say so and refresh the list
+  // instead of pretending the creation was cancelled.
+  function close() {
+    if (!editing && createdId) {
+      toast('Il componente è stato creato quando hai allegato il primo file: lo trovi nell’elenco.');
+      onSaved();
+      return;
+    }
+    onClose();
+  }
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-background p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{editing ? 'Modifica componente' : 'Nuovo componente'}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">✕</button>
-        </div>
+    <Modal title={editing ? 'Modifica componente' : 'Nuovo componente'} onClose={close} size="lg" z="z-20">
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Codice interno *"><input className={inp} value={internalCode} onChange={(e) => { setCodeTouched(true); setInternalCode(e.target.value); }} /></Field>
@@ -349,14 +360,13 @@ export function ComponentEditor({
             <button onClick={remove} disabled={busy} className="rounded-md border border-red-500/40 px-4 py-2 text-sm text-red-600 disabled:opacity-50">Elimina</button>
           ) : <span />}
           <div className="flex gap-2">
-            <button onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
+            <button onClick={close} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
             <button onClick={save} disabled={!canSave || busy} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
               {busy ? 'Salvataggio…' : 'Salva'}
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -392,6 +402,8 @@ function FieldInput({ field, value, onChange }: { field: FieldTemplate; value: u
   );
 }
 
+const ATTACHMENT_KIND: Record<string, string> = { DATASHEET: 'Datasheet', IMAGE: 'Immagine', OTHER: 'Altro' };
+
 function AttachmentsPanel({
   componentId,
   ensureComponentId,
@@ -417,8 +429,13 @@ function AttachmentsPanel({
       return uploadAttachment(id, file);
     },
     onSuccess: refresh,
+    onError: (e) => toast(`Caricamento non riuscito: ${(e as Error).message}`, 'error'),
   });
-  const del = useMutation({ mutationFn: deleteAttachment, onSuccess: refresh });
+  const del = useMutation({
+    mutationFn: deleteAttachment,
+    onSuccess: refresh,
+    onError: (e) => toast(`Eliminazione non riuscita: ${(e as Error).message}`, 'error'),
+  });
 
   return (
     <div className="mt-5 border-t border-border pt-4">
@@ -446,11 +463,22 @@ function AttachmentsPanel({
       <ul className="space-y-1 text-sm">
         {files.map((a) => (
           <li key={a.id} className="flex items-center gap-2">
-            <button type="button" onClick={() => openAttachment(a.id, a.fileName)} className="text-primary hover:underline">
+            <button
+              type="button"
+              onClick={() => openAttachment(a.id, a.fileName).catch((e) => toast((e as Error).message, 'error'))}
+              className="text-primary hover:underline"
+            >
               {a.fileName}
             </button>
-            <span className="text-xs text-muted-foreground">{(a.sizeBytes / 1024).toFixed(0)} KB · {a.kind}</span>
-            <button type="button" onClick={() => del.mutate(a.id)} className="ml-auto text-xs text-red-600 hover:underline">
+            <span className="text-xs text-muted-foreground">
+              {(a.sizeBytes / 1024).toFixed(0)} KB · {ATTACHMENT_KIND[a.kind] ?? a.kind}
+            </span>
+            <button
+              type="button"
+              onClick={async () => { if (await confirmDialog(`Eliminare l’allegato «${a.fileName}»?`)) del.mutate(a.id); }}
+              disabled={del.isPending}
+              className="ml-auto text-xs text-red-600 hover:underline disabled:opacity-50"
+            >
               elimina
             </button>
           </li>

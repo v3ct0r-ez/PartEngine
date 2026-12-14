@@ -95,7 +95,7 @@ export function NotificationsBell() {
               <span className={`rounded-full border border-current/30 px-2 py-0.5 text-xs font-semibold ${KIND_STYLES[n.kind] ?? ''}`}>{KIND_LABEL[n.kind] ?? n.kind.replace(/_/g, ' ')}</span>
               <span>{n.message}</span>
               <span className="text-xs text-muted-foreground">
-                {new Date(n.createdAt).toLocaleString()}
+                {new Date(n.createdAt).toLocaleString('it-IT')}
               </span>
             </button>
           ))}

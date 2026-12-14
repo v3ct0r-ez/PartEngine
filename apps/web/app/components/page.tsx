@@ -164,6 +164,11 @@ export default function ComponentsPage() {
             categories={categories}
             component={toEditing(editing)}
             onClose={() => setEditorOpen(false)}
+            // Deleted: leave the (now gone) card and go back to the list.
+            onDeleted={() => {
+              onSaved();
+              setSelected(null);
+            }}
             onSaved={async () => {
               onSaved();
               // Refresh the header (name/code/mpn/category) with the saved data.

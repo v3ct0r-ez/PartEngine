@@ -25,6 +25,8 @@ export interface SearchResult {
   items: ComponentRow[];
   nextCursor: string | null;
   parsed: unknown;
+  /** Total matches (first page only). */
+  total?: number;
 }
 
 export interface RangeFilter {
@@ -267,6 +269,9 @@ export interface Movement {
   reason?: string | null;
   reference?: string | null;
   createdAt: string;
+  /** Location codes resolved by the API (ledger rows store only ids). */
+  fromLocationCode?: string | null;
+  toLocationCode?: string | null;
 }
 
 /** Build a human-readable message from an API error body. Surfaces per-field
@@ -302,7 +307,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export interface Notification {
   id: string;
-  kind: 'LOW_STOCK' | 'CRITICAL_STOCK' | 'OUT_OF_STOCK' | 'ORDER_LATE' | 'MISSING_DATASHEET';
+  kind: 'LOW_STOCK' | 'CRITICAL_STOCK' | 'OUT_OF_STOCK' | 'ORDER_LATE' | 'MISSING_DATASHEET' | 'NO_LOCATION';
   entity: string;
   entityId: string;
   message: string;
@@ -863,14 +868,8 @@ export async function searchComponents(params: {
     if (r.to) search.set(`ranges[${i}][to]`, r.to);
   });
 
-  const res = await withAuthRetry(() =>
-    fetch(`${BASE}/api/components/search?${search}`, {
-      headers: { ...authHeaders() },
-      cache: 'no-store',
-    }),
-  );
-  if (!res.ok) throw new Error(`Search failed: ${res.status}`);
-  return res.json();
+  // Through request(): same auth retry + Italian error formatting as the rest.
+  return request<SearchResult>(`/components/search?${search}`);
 }
 
 // ── Persistent memory: preferences, saved views, recent items ──

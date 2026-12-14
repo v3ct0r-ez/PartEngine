@@ -9,7 +9,9 @@ import {
   reserveStock,
   type MovementType,
 } from '@/lib/api';
+import { toast } from '@/components/ui-dialogs';
 import { playSound } from '@/lib/sound';
+import { locationRoute, MOVEMENT_LABEL } from '@/lib/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -78,6 +80,13 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
     }
   }
 
+  // A selection only counts if it's still among the current options (e.g. after
+  // switching warehouse the old slot is no longer listed): never post a
+  // movement to a location the user can't see.
+  const fromList = type === 'ADJUSTMENT' ? toOptions : fromOptions;
+  const fromValid = !needs.includes('from') || fromList.some((o) => o.id === fromLoc);
+  const toValid = !needs.includes('to') || toOptionsForUi.some((o) => o.id === toLoc);
+
   const move = useMutation({
     mutationFn: () =>
       createMovement({
@@ -97,11 +106,11 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
   const [allocQty, setAllocQty] = useState('');
   const reserve = useMutation({
     mutationFn: () => reserveStock({ componentId, locationId: allocLoc, quantity: Number(allocQty) }),
-    onSuccess: refresh,
+    onSuccess: () => { toast('Quantità prenotata'); setAllocQty(''); refresh(); },
   });
   const release = useMutation({
     mutationFn: () => releaseStock({ componentId, locationId: allocLoc, quantity: Number(allocQty) }),
-    onSuccess: refresh,
+    onSuccess: () => { toast('Prenotazione rilasciata'); setAllocQty(''); refresh(); },
   });
 
   return (
@@ -145,11 +154,17 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
           ))}
         </div>
         {warehouses.length > 1 && (
-          <select className={`${inp} w-full`} value={wh?.id ?? ''} onChange={(e) => setWhId(e.target.value)}>
+          <select
+            className={`${inp} w-full`}
+            aria-label="Magazzino"
+            value={wh?.id ?? ''}
+            onChange={(e) => { setWhId(e.target.value); setFromLoc(''); setToLoc(''); }}
+          >
             {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         )}
         <input className={`${inp} w-full`} type="number" value={qty} onChange={(e) => setQty(e.target.value)}
+          aria-label={type === 'ADJUSTMENT' ? 'Variazione quantità (±)' : 'Quantità'}
           placeholder={type === 'ADJUSTMENT' ? 'Delta (±)' : 'Quantità'} />
         {needs.includes('from') && (
           // Outbound/transfer can only leave a location that actually holds stock;
@@ -171,12 +186,12 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
               : undefined} />
         )}
         <input className={`${inp} w-full`} value={reference} onChange={(e) => setReference(e.target.value)}
-          placeholder="Riferimento (es. ordine, DDT) — opzionale" />
+          aria-label="Riferimento" placeholder="Riferimento (es. ordine, DDT) — opzionale" />
         <input className={`${inp} w-full`} value={reason} onChange={(e) => setReason(e.target.value)}
-          placeholder={type === 'ADJUSTMENT' ? 'Motivo (obbligatorio)' : 'Motivo — opzionale'} />
+          aria-label="Motivo" placeholder={type === 'ADJUSTMENT' ? 'Motivo (obbligatorio)' : 'Motivo — opzionale'} />
         <button onClick={() => move.mutate()}
           disabled={
-            move.isPending || !qty ||
+            move.isPending || !qty || !fromValid || !toValid ||
             // An ADJUSTMENT needs a non-zero delta and a mandatory reason (the API
             // rejects both), so don't let the user submit a guaranteed error.
             (type === 'ADJUSTMENT' && (Number(qty) === 0 || !reason.trim()))
@@ -189,7 +204,7 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
           <h4 className="mb-2 text-sm font-semibold">Allocazione (prenota / rilascia)</h4>
           <div className="flex flex-wrap items-end gap-2">
             <LocSelect label="Ubicazione" value={allocLoc} onChange={setAllocLoc} options={fromOptions} />
-            <input className={inp} type="number" value={allocQty} onChange={(e) => setAllocQty(e.target.value)} placeholder="Qtà" />
+            <input className={inp} type="number" value={allocQty} onChange={(e) => setAllocQty(e.target.value)} placeholder="Qtà" aria-label="Quantità da prenotare o rilasciare" />
             <button onClick={() => reserve.mutate()} disabled={!allocLoc || !allocQty || reserve.isPending} className="rounded-md border border-border px-3 py-1.5 text-sm">Prenota</button>
             <button onClick={() => release.mutate()} disabled={!allocLoc || !allocQty || release.isPending} className="rounded-md border border-border px-3 py-1.5 text-sm">Rilascia</button>
           </div>
@@ -202,19 +217,20 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-              <tr><th className="px-3 py-2">Data</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Qtà</th><th className="px-3 py-2">Rif.</th><th className="px-3 py-2">Motivo</th></tr>
+              <tr><th className="px-3 py-2">Data</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Qtà</th><th className="px-3 py-2">Ubicazione</th><th className="px-3 py-2">Rif.</th><th className="px-3 py-2">Motivo</th></tr>
             </thead>
             <tbody>
               {movements.data?.map((m) => (
                 <tr key={m.id} className="border-t border-border">
-                  <td className="px-3 py-2 text-xs">{new Date(m.createdAt).toLocaleString()}</td>
-                  <td className="px-3 py-2">{m.type}</td>
+                  <td className="px-3 py-2 text-xs">{new Date(m.createdAt).toLocaleString('it-IT')}</td>
+                  <td className="px-3 py-2">{MOVEMENT_LABEL[m.type] ?? m.type}</td>
                   <td className="px-3 py-2 font-mono">{m.quantity}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{locationRoute(m)}</td>
                   <td className="px-3 py-2">{m.reference ?? '—'}</td>
                   <td className="px-3 py-2">{m.reason ?? '—'}</td>
                 </tr>
               ))}
-              {movements.data?.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-center text-muted-foreground">Nessun movimento.</td></tr>}
+              {movements.data?.length === 0 && <tr><td colSpan={6} className="px-3 py-4 text-center text-muted-foreground">Nessun movimento.</td></tr>}
             </tbody>
           </table>
         </div>

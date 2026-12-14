@@ -117,7 +117,7 @@ export default function UsersPage() {
                       ? u.access.map((a) => `${a.warehouse}${a.canWrite ? ' (scrittura)' : ' (lettura)'}`).join(', ')
                       : '—'}
                 </td>
-                <td className="px-3 py-2 text-xs text-muted-foreground">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'mai'}</td>
+                <td className="px-3 py-2 text-xs text-muted-foreground">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('it-IT') : 'mai'}</td>
                 <td className="px-3 py-2">
                   <span className={`rounded px-2 py-0.5 text-xs ${u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                     {u.isActive ? 'Attivo' : 'Disattivo'}

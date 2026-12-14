@@ -3,7 +3,7 @@
 import { listCategories, type Category } from '@/lib/api';
 import { useUiStore } from '@/lib/store';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
  * Advanced filter sidebar — fully API-driven. The category list and the
@@ -105,30 +105,56 @@ export function FilterSidebar() {
               const current = ranges.find((r) => r.field === f.key);
               return (
                 <div key={f.id}>
-                  <label className="mb-1 block text-xs text-muted-foreground">
+                  <div className="mb-1 block text-xs text-muted-foreground">
                     {f.label} {f.unit ? `(${f.unit})` : ''}
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      placeholder="Da"
-                      defaultValue={current?.from}
-                      onBlur={(e) => setRange(f.key, e.target.value, current?.to)}
-                      className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
-                    />
-                    <span className="text-muted-foreground">→</span>
-                    <input
-                      placeholder="A"
-                      defaultValue={current?.to}
-                      onBlur={(e) => setRange(f.key, current?.from, e.target.value)}
-                      className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
-                    />
                   </div>
+                  <RangeInputs
+                    label={f.label}
+                    from={current?.from ?? ''}
+                    to={current?.to ?? ''}
+                    onApply={(from, to) => setRange(f.key, from, to)}
+                  />
                 </div>
               );
             })}
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+/**
+ * Controlled "from → to" inputs: they follow the store (e.g. when a saved view
+ * is applied) and apply on blur or Enter.
+ */
+function RangeInputs({
+  label,
+  from,
+  to,
+  onApply,
+}: {
+  label: string;
+  from: string;
+  to: string;
+  onApply: (from: string, to: string) => void;
+}) {
+  const [f, setF] = useState(from);
+  const [t, setT] = useState(to);
+  useEffect(() => setF(from), [from]);
+  useEffect(() => setT(to), [to]);
+  const apply = () => {
+    if (f !== from || t !== to) onApply(f, t);
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') apply();
+  };
+  const cls = 'w-full rounded border border-border bg-background px-2 py-1 text-sm';
+  return (
+    <div className="flex items-center gap-1">
+      <input placeholder="Da" aria-label={`${label} da`} value={f} onChange={(e) => setF(e.target.value)} onBlur={apply} onKeyDown={onKey} className={cls} />
+      <span className="text-muted-foreground" aria-hidden>→</span>
+      <input placeholder="A" aria-label={`${label} a`} value={t} onChange={(e) => setT(e.target.value)} onBlur={apply} onKeyDown={onKey} className={cls} />
     </div>
   );
 }

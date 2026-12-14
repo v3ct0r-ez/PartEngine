@@ -165,11 +165,26 @@ export class InventoryService {
   }
 
   async movementHistory(componentId: string, limit = 100) {
-    return this.prisma.stockMovement.findMany({
+    const rows = await this.prisma.stockMovement.findMany({
       where: { componentId },
       orderBy: { createdAt: 'desc' },
       take: Math.min(limit, 500),
     });
+    return this.withLocationCodes(rows);
+  }
+
+  /** Add from/to location codes to ledger rows (one extra query, no N+1). */
+  private async withLocationCodes<T extends { fromLocationId: string | null; toLocationId: string | null }>(rows: T[]) {
+    const ids = [...new Set(rows.flatMap((r) => [r.fromLocationId, r.toLocationId]).filter((x): x is string => !!x))];
+    const locs = ids.length
+      ? await this.prisma.location.findMany({ where: { id: { in: ids } }, select: { id: true, code: true } })
+      : [];
+    const code = new Map(locs.map((l) => [l.id, l.code]));
+    return rows.map((r) => ({
+      ...r,
+      fromLocationCode: r.fromLocationId ? code.get(r.fromLocationId) ?? null : null,
+      toLocationCode: r.toLocationId ? code.get(r.toLocationId) ?? null : null,
+    }));
   }
 
   /** Warehouses with their (flat) locations — for the operations UI selectors. */
@@ -203,10 +218,11 @@ export class InventoryService {
 
   /** Global recent movement history across all components. */
   async recentMovements(limit = 100) {
-    return this.prisma.stockMovement.findMany({
+    const rows = await this.prisma.stockMovement.findMany({
       orderBy: { createdAt: 'desc' },
       take: Math.min(limit, 500),
       include: { component: { select: { internalCode: true, name: true } } },
     });
+    return this.withLocationCodes(rows);
   }
 }

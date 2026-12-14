@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { Component, type ReactNode } from 'react';
 
 /**
@@ -45,4 +46,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     }
     return this.props.children;
   }
+}
+
+/**
+ * ErrorBoundary that resets on navigation: a crash on one page must not keep
+ * showing the error screen on every other page until "Riprova" is pressed.
+ */
+export function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
 }

@@ -292,6 +292,12 @@ export class ComponentsService {
     // We query the projection (whose `numeric` is already in base units) with the
     // component filter applied, so 100Ω < 1kΩ < 1MΩ comes out correctly.
     if (dto.sortField && !SCALAR_SORT_FIELDS.has(dto.sortField) && !RELATION_SORT_FIELDS[dto.sortField]) {
+      // Total only on the first page (later pages reuse it client-side).
+      const total = dto.cursor
+        ? undefined
+        : await this.prisma.componentParameterValue.count({
+            where: { fieldKey: dto.sortField, numeric: { not: null }, component: where },
+          });
       const rows = await this.prisma.componentParameterValue.findMany({
         where: { fieldKey: dto.sortField, numeric: { not: null }, component: where },
         // id tie-breaker: stable cursor pagination when many parts share a value.
@@ -303,7 +309,7 @@ export class ComponentsService {
       const items = rows.map((r) => r.component);
       // Cursor = LAST row returned (the next query skips it with skip: 1).
       const nextCursor = rows.length > take ? rows[take - 1].id : null;
-      return { items: withOnHand(items.slice(0, take)), nextCursor, parsed };
+      return { items: withOnHand(items.slice(0, take)), nextCursor, parsed, total };
     }
 
     // Scalar column sort, related-record name sort, or the default order.
@@ -316,6 +322,7 @@ export class ComponentsService {
     // "0603") can be skipped or repeated across cursor pages.
     const orderBy: Prisma.ComponentOrderByWithRelationInput[] = [primary, { id: 'asc' }];
 
+    const total = dto.cursor ? undefined : await this.prisma.component.count({ where });
     const items = await this.prisma.component.findMany({
       where,
       take: take + 1,
@@ -326,7 +333,7 @@ export class ComponentsService {
 
     // Cursor = LAST row returned (the next query skips it with skip: 1).
     const nextCursor = items.length > take ? items[take - 1].id : null;
-    return { items: withOnHand(items.slice(0, take)), nextCursor, parsed };
+    return { items: withOnHand(items.slice(0, take)), nextCursor, parsed, total };
   }
 
   async remove(id: string) {
