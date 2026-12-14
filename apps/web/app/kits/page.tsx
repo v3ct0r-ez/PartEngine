@@ -439,7 +439,8 @@ function KitDetailView({
           )}
           {canDelete && (
             <button
-              className={ui.btnDanger}
+              // ui.btnDanger's red-600 is 4.49:1 on the page background: use red-700.
+              className="rounded-md border border-red-500/40 px-4 py-2 text-sm text-red-700 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
               disabled={remove.isPending}
               onClick={async () => {
                 if (await confirmDialog(`Eliminare il kit ${kit.code}? I movimenti di magazzino già registrati restano.`)) {
