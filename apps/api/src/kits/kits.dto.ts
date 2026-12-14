@@ -18,3 +18,17 @@ export class BuildKitDto {
   /** How many kits to build (each consumes line.quantity × this). */
   @Type(() => Number) @IsNumber() @IsPositive() quantity: number;
 }
+
+export class UpdateKitDto {
+  @IsOptional() @IsString() name?: string;
+  @IsOptional() @IsString() notes?: string;
+}
+
+export class ReplaceKitLinesDto {
+  @IsArray() @ValidateNested({ each: true }) @Type(() => KitLineDto) lines: KitLineDto[];
+}
+
+export class KitFromBomDto {
+  @IsString() code: string;
+  @IsString() name: string;
+}

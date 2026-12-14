@@ -15,6 +15,7 @@ import {
 } from '@/lib/api';
 import { confirmDialog, promptDialog, toast } from '@/components/ui-dialogs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 const inp = 'rounded border border-border bg-background px-2 py-1.5 text-sm';
@@ -133,7 +134,11 @@ function BomDetailView({ id, onChanged }: { id: string; onChanged: () => void })
           <span className="font-mono text-sm">{bom.code}</span> v{bom.version} — {bom.name}
           <span className={`ml-3 rounded px-2 py-0.5 text-xs ${STATUS_STYLE[bom.status]}`}>{STATUS_LABEL[bom.status]}</span>
         </h2>
-        <button onClick={newVersion} className="rounded-md border border-border px-3 py-1.5 text-xs">Nuova versione</button>
+        <div className="flex gap-2">
+          <Link href={`/kits?fromBom=${bom.id}`} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted"
+            title="Crea un kit da assemblare (preleva i componenti dal magazzino) con le righe associate di questa BOM">Crea kit da questa BOM</Link>
+          <button onClick={newVersion} className="rounded-md border border-border px-3 py-1.5 text-xs">Nuova versione</button>
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border">
