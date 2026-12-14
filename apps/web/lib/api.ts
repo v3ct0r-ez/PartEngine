@@ -287,7 +287,7 @@ function formatApiError(body: unknown, status: number): string {
   return `Richiesta non riuscita (${status})`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await withAuthRetry(() =>
     fetch(`${BASE}/api${path}`, {
       ...init,
