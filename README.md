@@ -42,12 +42,22 @@ package guarantees one source of truth and lets us test the tricky logic in isol
 
 ```bash
 pnpm install
-cp .env.example .env
-pnpm docker:up          # Postgres + MinIO (S3)
-pnpm db:migrate         # apply Prisma migrations
-pnpm db:seed            # categories, field templates, demo data
-pnpm dev                # api on :4000, web on :3000
+pnpm docker:up                     # Postgres (+ MinIO/Redis, unused by the API today)
+cp .env.example apps/api/.env      # the API and Prisma read apps/api/.env
+#   then set JWT_ACCESS_SECRET in apps/api/.env (required): openssl rand -hex 32
+pnpm --filter @partengine/core build
+pnpm db:generate                   # Prisma client
+pnpm db:migrate                    # apply migrations (baseline 0_init)
+pnpm dev                           # API on :47600, web on :3000
 ```
+
+Open http://localhost:3000 — the first launch shows "crea l'account amministratore".
+The web app proxies `/api` to `API_PROXY_TARGET` (default `http://127.0.0.1:47600`),
+so the API must run on **47600** (as set in `.env.example`) — or set
+`API_PROXY_TARGET` when building/starting the web app. The category taxonomy and
+the default warehouse are seeded automatically on the API's first start.
+
+Tests: see [`docs/TESTING.md`](docs/TESTING.md).
 
 ## Documentation
 
@@ -62,6 +72,7 @@ pnpm dev                # api on :4000, web on :3000
 | [`docs/UPDATES.md`](docs/UPDATES.md) | Auto-update (notify + one-click apply via GitHub Releases) |
 | [`docs/DESKTOP.md`](docs/DESKTOP.md) | All-in-one Windows `.exe` (Electron: bundled PostgreSQL+API+UI) |
 | [`docs/STATUS.md`](docs/STATUS.md) | What is implemented vs. scaffolded |
+| [`docs/TESTING.md`](docs/TESTING.md) | Unit, API integration and e2e tests; CI jobs |
 
 ## Tech stack (summary)
 
