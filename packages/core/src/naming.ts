@@ -72,6 +72,31 @@ export function generateInternalCode(parts: {
     .join('-');
 }
 
+/**
+ * Code token for a quantity. Codes are uppercased ASCII, so two SI prefixes
+ * would otherwise collapse onto each other:
+ *  - µ (micro) is non-ASCII and would vanish ("4.7µF" ≡ "4.7F") → written as
+ *    "U", the usual electronics convention ("4.7UF");
+ *  - m (milli) and M (mega) both become "M". When the unit itself survives in
+ *    the code ("20MA", "10MH") mega is not a real-world value, but when the unit
+ *    is dropped (Ω) "10mΩ" and "10MΩ" would both read "10M" — so milli is then
+ *    spelled as a plain decimal in base units ("0.01"), keeping "10M" = 10 MΩ.
+ */
+export function quantityCodeToken(magnitude: number, unit: string): string {
+  const unitAscii = unit.replace(/[^a-zA-Z]/g, '');
+  const eng = formatEngineering(magnitude, '');
+  let body: string;
+  if (eng.endsWith('m') && unitAscii === '') {
+    body = String(Number(magnitude.toPrecision(6)));
+  } else {
+    body = eng.replace(/µ$|u$/, 'U');
+  }
+  // A negative value (e.g. a -5 V regulator) must not collide with +5 V; "-"
+  // is the code separator, so the sign is spelled "NEG".
+  const sign = body.startsWith('-') ? 'NEG' : '';
+  return (sign + body.replace(/^-/, '') + unitAscii).replace(/[^a-zA-Z0-9.]/g, '').toUpperCase();
+}
+
 // Construction/secondary ENUM fields that aren't part of how you *recognise* a
 // part, so they're kept out of the auto name/code to avoid noise.
 const NAME_ENUM_DENYLIST = new Set(['mount', 'series', 'technology', 'tech']);
@@ -119,9 +144,10 @@ export function composeNaming(opts: {
 
     if (f.type === 'QUANTITY' && f.unit && f.unit !== '%') {
       const q = parseQuantity(String(raw), f.unit);
-      const token = q && Number.isFinite(q.magnitude) ? formatEngineering(q.magnitude, f.unit) : String(raw);
+      const finite = !!q && Number.isFinite(q.magnitude);
+      const token = finite ? formatEngineering(q!.magnitude, f.unit) : String(raw);
       nameParts.push(token);
-      codeParts.push(compact(token, true));
+      codeParts.push(finite ? quantityCodeToken(q!.magnitude, f.unit) : compact(token, true));
     } else if (f.type === 'QUANTITY' && f.unit === '%') {
       const n = Number(raw);
       if (Number.isFinite(n)) {

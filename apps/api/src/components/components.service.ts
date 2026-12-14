@@ -231,8 +231,19 @@ export class ComponentsService {
 
     // Structured numeric parameters become projection filters.
     const paramFilters: Prisma.ComponentParameterValueListRelationFilter[] = [];
+    // Matched with a tiny relative tolerance, not exact equality: the parsed
+    // value is a float (e.g. "100n" → 1.0000000000000001e-7) while the column
+    // holds the exact decimal, so `=` would miss it.
     for (const [key, value] of Object.entries(parsed.params)) {
-      paramFilters.push({ some: { fieldKey: key, numeric: value as unknown as Prisma.Decimal } });
+      const v = Number(value);
+      if (!Number.isFinite(v)) continue;
+      const eps = Math.abs(v) * 1e-6;
+      paramFilters.push({
+        some: {
+          fieldKey: key,
+          numeric: { gte: (v - eps) as unknown as Prisma.Decimal, lte: (v + eps) as unknown as Prisma.Decimal },
+        },
+      });
     }
 
     // Explicit range filters from the UI (already in base SI units).
@@ -251,17 +262,22 @@ export class ComponentsService {
     }
     if (paramFilters.length) where.AND = paramFilters.map((parameterValues) => ({ parameterValues }));
 
-    // Leftover words → name/MPN/tags contains (FTS-ranked in the raw-SQL variant).
-    if (parsed.text.length) {
-      const text = parsed.text.join(' ');
-      where.OR = [
-        { name: { contains: text, mode: 'insensitive' } },
-        { mpn: { contains: text, mode: 'insensitive' } },
-        { internalCode: { contains: text, mode: 'insensitive' } },
-        { tags: { has: text } },
-        // Alternative manufacturers/MPNs (single logical part) are searchable.
-        { aliases: { has: text } },
-      ];
+    // Leftover words: EVERY word must appear somewhere (name, MPN, code, tags or
+    // aliases), in any order — "stm32 lqfp" finds "STM32F103 … LQFP48".
+    const words = parsed.text.flatMap((t) => t.split(/\s+/)).map((w) => w.trim()).filter(Boolean);
+    if (words.length) {
+      const textFilters: Prisma.ComponentWhereInput[] = words.map((w) => ({
+        OR: [
+          { name: { contains: w, mode: 'insensitive' } },
+          { mpn: { contains: w, mode: 'insensitive' } },
+          { internalCode: { contains: w, mode: 'insensitive' } },
+          { description: { contains: w, mode: 'insensitive' } },
+          { tags: { has: w } },
+          // Alternative manufacturers/MPNs (single logical part) are searchable.
+          { aliases: { has: w } },
+        ],
+      }));
+      where.AND = [...((where.AND as Prisma.ComponentWhereInput[]) ?? []), ...textFilters];
     }
 
     const dir: Prisma.SortOrder = dto.sortDir === 'desc' ? 'desc' : 'asc';
@@ -278,22 +294,27 @@ export class ComponentsService {
     if (dto.sortField && !SCALAR_SORT_FIELDS.has(dto.sortField) && !RELATION_SORT_FIELDS[dto.sortField]) {
       const rows = await this.prisma.componentParameterValue.findMany({
         where: { fieldKey: dto.sortField, numeric: { not: null }, component: where },
-        orderBy: { numeric: dir },
+        // id tie-breaker: stable cursor pagination when many parts share a value.
+        orderBy: [{ numeric: dir }, { id: 'asc' }],
         take: take + 1,
         ...(dto.cursor ? { cursor: { id: dto.cursor }, skip: 1 } : {}),
         include: { component: { include } },
       });
       const items = rows.map((r) => r.component);
-      const nextCursor = rows.length > take ? rows[take].id : null;
+      // Cursor = LAST row returned (the next query skips it with skip: 1).
+      const nextCursor = rows.length > take ? rows[take - 1].id : null;
       return { items: withOnHand(items.slice(0, take)), nextCursor, parsed };
     }
 
     // Scalar column sort, related-record name sort, or the default order.
-    const orderBy: Prisma.ComponentOrderByWithRelationInput = dto.sortField
+    const primary: Prisma.ComponentOrderByWithRelationInput = dto.sortField
       ? RELATION_SORT_FIELDS[dto.sortField]
         ? { [RELATION_SORT_FIELDS[dto.sortField]]: { name: dir } }
         : { [dto.sortField]: dir }
       : { internalCode: 'asc' };
+    // id tie-breaker: without it, rows sharing the sort value (e.g. thousands of
+    // "0603") can be skipped or repeated across cursor pages.
+    const orderBy: Prisma.ComponentOrderByWithRelationInput[] = [primary, { id: 'asc' }];
 
     const items = await this.prisma.component.findMany({
       where,
@@ -303,7 +324,8 @@ export class ComponentsService {
       include,
     });
 
-    const nextCursor = items.length > take ? items[take].id : null;
+    // Cursor = LAST row returned (the next query skips it with skip: 1).
+    const nextCursor = items.length > take ? items[take - 1].id : null;
     return { items: withOnHand(items.slice(0, take)), nextCursor, parsed };
   }
 

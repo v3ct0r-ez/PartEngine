@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { categoryCodePrefix, composeNaming, generateComponentName, generateInternalCode } from './naming.js';
+import {
+  categoryCodePrefix,
+  composeNaming,
+  generateComponentName,
+  generateInternalCode,
+  quantityCodeToken,
+} from './naming.js';
 
 describe('categoryCodePrefix', () => {
   it('uses known prefixes, falls back to slug', () => {
@@ -94,5 +100,26 @@ describe('composeNaming', () => {
     const r = composeNaming({ categoryName: 'MOSFET', prefix: 'Q', fields, params: { channel: 'N', vds: '30', package: 'SOT-23' } });
     expect(r.name).toBe('MOSFET N 30V SOT-23');
     expect(r.code).toBe('Q-N-30V-SOT23');
+  });
+});
+
+describe('collision-free quantity codes', () => {
+  const R = [{ key: 'resistance', type: 'QUANTITY', unit: 'Ω' }, { key: 'footprint', type: 'ENUM' }];
+  const C = [{ key: 'capacitance', type: 'QUANTITY', unit: 'F' }];
+  const code = (fields: typeof R, params: Record<string, unknown>) =>
+    composeNaming({ prefix: 'X', fields, params }).code;
+
+  it('keeps milliohm and megohm apart (unit dropped from the code)', () => {
+    expect(code(R, { resistance: '10m', footprint: '0603' })).toBe('X-0.01-0603');
+    expect(code(R, { resistance: '10M', footprint: '0603' })).toBe('X-10M-0603');
+  });
+  it('writes micro as U instead of dropping it', () => {
+    expect(code(C, { capacitance: '4.7u' })).toBe('X-4.7UF');
+    expect(code(C, { capacitance: '4.7µ' })).toBe('X-4.7UF');
+    expect(code(C, { capacitance: '4.7' })).toBe('X-4.7F');
+  });
+  it('spells negative values so -5 V and +5 V differ', () => {
+    expect(quantityCodeToken(-5, 'V')).toBe('NEG5V');
+    expect(quantityCodeToken(5, 'V')).toBe('5V');
   });
 });
