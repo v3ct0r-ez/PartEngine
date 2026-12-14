@@ -224,7 +224,7 @@ export async function buildLabelHtml(spec: LabelSpec, prefs: LabelPrefs = DEFAUL
         ? `<div class="name sans${nameOnly ? ' only' : ''}" style="font-size:${nameSize}mm;color:${color}">${escapeHtml(spec.name ?? '')}</div>`
         : ''
     }</div>`;
-    const qrImg = `<img class="qr" style="width:${qrMm}mm;height:${qrMm}mm;flex:0 0 ${qrMm}mm" src="${dataUrl}" />`;
+    const qrImg = `<img class="qr" alt="QR ${escapeHtml(spec.code)}" style="width:${qrMm}mm;height:${qrMm}mm;flex:0 0 ${qrMm}mm" src="${dataUrl}" />`;
     const body = `<div class="label" style="width:${W}mm;height:${H}mm;padding:${pad}mm;gap:${gap}mm${
       prefs.qrPosition === 'right' ? ';flex-direction:row-reverse' : ''
     }${border}">${qrImg}${info}</div>`;

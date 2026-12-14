@@ -73,7 +73,7 @@ export function NotificationsBell() {
       >
         Notifiche
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1.5 text-xs text-white">
+          <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-xs text-white">
             {unread}
           </span>
         )}

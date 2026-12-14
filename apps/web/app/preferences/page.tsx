@@ -115,10 +115,10 @@ export default function PreferencesPage() {
           <ul className="divide-y divide-border rounded border border-border">
             {order.map((k, i) => (
               <li key={k} className="flex items-center gap-3 px-3 py-2 text-sm">
-                <input type="checkbox" checked={!!visible[k]} onChange={() => toggle(k)} className="h-4 w-4" />
+                <input type="checkbox" checked={!!visible[k]} onChange={() => toggle(k)} className="h-4 w-4" aria-label={`Mostra colonna ${colLabel(k)}`} />
                 <span className="flex-1">{colLabel(k)}</span>
-                <button onClick={() => move(k, -1)} disabled={i === 0} className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30" aria-label="Su">▲</button>
-                <button onClick={() => move(k, 1)} disabled={i === order.length - 1} className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30" aria-label="Giù">▼</button>
+                <button onClick={() => move(k, -1)} disabled={i === 0} className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30" aria-label={`Sposta su ${colLabel(k)}`}>▲</button>
+                <button onClick={() => move(k, 1)} disabled={i === order.length - 1} className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30" aria-label={`Sposta giù ${colLabel(k)}`}>▼</button>
               </li>
             ))}
           </ul>
@@ -256,9 +256,9 @@ function LabelPrefsSection() {
         </label>
         <div className="flex items-center justify-end gap-2 text-sm">
           <span className="text-xs text-muted-foreground">Larghezza</span>
-          <NumInput min={20} max={120} className={`${inp} w-20`} value={lab.widthMm} onCommit={(n) => set({ widthMm: n })} />
+          <NumInput aria-label="Larghezza etichetta (mm)" min={20} max={120} className={`${inp} w-20`} value={lab.widthMm} onCommit={(n) => set({ widthMm: n })} />
           <span className="text-xs text-muted-foreground">× Altezza</span>
-          <NumInput min={15} max={120} className={`${inp} w-20`} value={lab.heightMm} onCommit={(n) => set({ heightMm: n })} />
+          <NumInput aria-label="Altezza etichetta (mm)" min={15} max={120} className={`${inp} w-20`} value={lab.heightMm} onCommit={(n) => set({ heightMm: n })} />
           <span className="text-xs text-muted-foreground">mm</span>
         </div>
       </div>
