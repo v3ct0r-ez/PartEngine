@@ -75,7 +75,7 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
     qc.invalidateQueries({ queryKey: ['stock', componentId] });
     qc.invalidateQueries({ queryKey: ['movements', componentId] });
     // Quantities/alerts shown elsewhere (list "Q.tà", BOM availability, bell…).
-    for (const key of ['dashboard', 'components', 'recent-movements', 'notifications', 'bom']) {
+    for (const key of ['dashboard', 'components', 'recent-movements', 'notifications', 'bom', 'reorder']) {
       qc.invalidateQueries({ queryKey: [key] });
     }
   }

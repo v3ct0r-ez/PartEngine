@@ -5,12 +5,14 @@ import { WarehouseAccessService, type Actor } from '../auth/warehouse-access.ser
 import { PurchaseOrdersService } from './purchase-orders.service';
 import {
   CreatePurchaseOrderDto,
+  CreateReorderDraftsDto,
   CreateSupplierDto,
   ReceiveOrderDto,
   SubmitOrderDto,
   UpdateSupplierDto,
   UpsertSupplierPartDto,
 } from './purchasing.dto';
+import { ReorderService } from './reorder.service';
 import { SuppliersService } from './suppliers.service';
 
 @ApiTags('purchasing')
@@ -21,7 +23,21 @@ export class PurchasingController {
     private readonly suppliers: SuppliersService,
     private readonly orders: PurchaseOrdersService,
     private readonly access: WarehouseAccessService,
+    private readonly reorder: ReorderService,
   ) {}
+
+  // ── Reorder below minimum ("riordino sotto scorta") ──────
+  @Roles('PURCHASING', 'WAREHOUSE_MANAGER')
+  @Get('reorder/suggestions')
+  reorderSuggestions() {
+    return this.reorder.suggestions();
+  }
+
+  @Roles('PURCHASING', 'WAREHOUSE_MANAGER')
+  @Post('reorder/drafts')
+  reorderDrafts(@Body() dto: CreateReorderDraftsDto) {
+    return this.reorder.createDrafts(dto);
+  }
 
   // ── Suppliers ────────────────────────────────────────────
   @Get('suppliers')

@@ -1,6 +1,7 @@
 'use client';
 
 import { ComponentSearch } from '@/components/component-search';
+import { ReorderPanel } from '@/components/reorder-panel';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
 import {
   cancelPurchaseOrder,
@@ -34,12 +35,14 @@ export default function OrdersPage() {
       code, supplierId,
       lines: lines.map((l) => ({ componentId: l.c.id, quantity: l.quantity, unitPrice: l.unitPrice })),
     }),
-    onSuccess: (po) => { setCode(''); setLines([]); qc.invalidateQueries({ queryKey: ['orders'] }); setSelectedId(po.id); },
+    onSuccess: (po) => { setCode(''); setLines([]); qc.invalidateQueries({ queryKey: ['orders'] }); qc.invalidateQueries({ queryKey: ['reorder'] }); setSelectedId(po.id); },
   });
 
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Ordini d'acquisto</h1>
+
+      <ReorderPanel onCreated={setSelectedId} />
 
       <form onSubmit={(e) => { e.preventDefault(); if (code && supplierId && lines.length) create.mutate(); }}
         className="space-y-3 rounded-lg border border-border p-4">
@@ -87,7 +90,7 @@ export default function OrdersPage() {
           {orders.data?.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">Nessun ordine.</p>}
         </div>
         <div className="flex-1">
-          {selectedId ? <OrderDetail id={selectedId} onChanged={() => qc.invalidateQueries({ queryKey: ['orders'] })} /> : <p className="text-sm text-muted-foreground">Seleziona o crea un ordine.</p>}
+          {selectedId ? <OrderDetail id={selectedId} onChanged={() => { qc.invalidateQueries({ queryKey: ['orders'] }); qc.invalidateQueries({ queryKey: ['reorder'] }); }} /> : <p className="text-sm text-muted-foreground">Seleziona o crea un ordine.</p>}
         </div>
       </div>
     </div>
@@ -106,7 +109,7 @@ function OrderDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const refresh = () => { qc.invalidateQueries({ queryKey: ['order', id] }); onChanged(); };
   // Stock-affecting actions: refresh every view that shows quantities/alerts.
   const refreshStock = () => {
-    for (const key of ['stock', 'components', 'recent-movements', 'notifications', 'dashboard']) {
+    for (const key of ['stock', 'components', 'recent-movements', 'notifications', 'dashboard', 'reorder']) {
       qc.invalidateQueries({ queryKey: [key] });
     }
   };

@@ -32,6 +32,17 @@ export class UpsertSupplierPartDto {
   @IsOptional() @Type(() => Number) @IsInt() leadTimeDays?: number;
 }
 
+export class ReorderLineDto {
+  @IsString() componentId: string;
+  @IsString() supplierId: string;
+  @Type(() => Number) @IsNumber() @IsPositive() quantity: number;
+  @IsOptional() @Type(() => Number) @IsNumber() unitPrice?: number;
+}
+
+export class CreateReorderDraftsDto {
+  @IsArray() @ValidateNested({ each: true }) @Type(() => ReorderLineDto) lines: ReorderLineDto[];
+}
+
 export class PoLineDto {
   @IsString() componentId: string;
   @Type(() => Number) @IsNumber() @IsPositive() quantity: number;

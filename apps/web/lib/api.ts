@@ -679,6 +679,41 @@ export function receivePurchaseOrder(id: string, locationId: string, lines: { li
     body: JSON.stringify({ locationId, lines }),
   });
 }
+
+// ── Reorder below minimum ─────────────────────────────────────
+export interface ReorderOffer {
+  supplierId: string;
+  supplierName: string;
+  unitPrice: number | null;
+  moq: number | null;
+  isPreferred: boolean;
+}
+export interface ReorderSuggestion {
+  componentId: string;
+  internalCode: string;
+  name: string;
+  available: number;
+  onOrder: number;
+  inDraft: number;
+  minQty: number;
+  target: number;
+  quantity: number;
+  supplier: { id: string; name: string } | null;
+  unitPrice: number | null;
+  currency: string | null;
+  moq: number | null;
+  supplierSku: string | null;
+  offers: ReorderOffer[];
+}
+export function listReorderSuggestions() {
+  return request<ReorderSuggestion[]>('/reorder/suggestions');
+}
+export function createReorderDrafts(lines: { componentId: string; supplierId: string; quantity: number; unitPrice?: number }[]) {
+  return request<{ id: string; code: string; supplier: { name: string } }[]>('/reorder/drafts', {
+    method: 'POST',
+    body: JSON.stringify({ lines }),
+  });
+}
 export function createComponent(body: ComponentInput) {
   return request<{ id: string }>('/components', { method: 'POST', body: JSON.stringify(body) });
 }
