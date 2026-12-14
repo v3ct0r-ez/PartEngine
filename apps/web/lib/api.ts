@@ -287,7 +287,7 @@ function formatApiError(body: unknown, status: number): string {
   return `Richiesta non riuscita (${status})`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await withAuthRetry(() =>
     fetch(`${BASE}/api${path}`, {
       ...init,
@@ -823,28 +823,7 @@ export function deleteBomLine(id: string, lineId: string) {
   return request<{ deleted: boolean }>(`/boms/${id}/lines/${lineId}`, { method: 'DELETE' });
 }
 
-// ── Kits ──────────────────────────────────────────────────────
-export interface KitSummary {
-  id: string;
-  code: string;
-  name: string;
-  _count?: { lines: number };
-}
-export interface KitDetail extends KitSummary {
-  lines: { id: string; componentId: string; quantity: string; component?: { internalCode: string; name: string } }[];
-}
-export function listKits() {
-  return request<KitSummary[]>('/kits');
-}
-export function getKit(id: string) {
-  return request<KitDetail>(`/kits/${id}`);
-}
-export function createKit(body: { code: string; name: string; lines: { componentId: string; quantity: number }[] }) {
-  return request<KitDetail>('/kits', { method: 'POST', body: JSON.stringify(body) });
-}
-export function buildKit(id: string, body: { locationId: string; quantity: number }) {
-  return request<{ built: number }>(`/kits/${id}/build`, { method: 'POST', body: JSON.stringify(body) });
-}
+// Kits client: see lib/api-kits.ts.
 
 export async function searchComponents(params: {
   q?: string;
