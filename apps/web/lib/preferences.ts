@@ -113,6 +113,7 @@ export function usePrefs(): AppPrefs {
 export function useUpdatePrefs() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { inlineError: true },
     mutationFn: (patch: Partial<AppPrefs>) => updatePreferences({ uiState: patch as Record<string, unknown> }),
     onSuccess: (data: Preferences) => {
       qc.setQueryData(['preferences'], data);

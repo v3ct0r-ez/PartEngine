@@ -3,7 +3,9 @@
 import { getMe, listNotifications, markAllNotificationsRead, markNotificationRead } from '@/lib/api';
 import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useDismiss } from '@/lib/hooks';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const KIND_STYLES: Record<string, string> = {
   OUT_OF_STOCK: 'text-red-600',
@@ -26,6 +28,9 @@ const KIND_LABEL: Record<string, string> = {
 export function NotificationsBell() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useDismiss(rootRef, useCallback(() => setOpen(false), []), open);
+  const router = useRouter();
   const { data } = useQuery({
     queryKey: ['notifications'],
     queryFn: () => listNotifications(false),
@@ -58,9 +63,12 @@ export function NotificationsBell() {
   }, [data, unread]);
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <button
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={unread > 0 ? `Notifiche, ${unread} non lette` : 'Notifiche'}
         className="relative rounded-md px-3 py-2 text-sm hover:bg-muted"
       >
         Notifiche
@@ -88,9 +96,14 @@ export function NotificationsBell() {
           {data?.map((n) => (
             <button
               key={n.id}
-              onClick={() => { if (canAck && !n.isRead) read.mutate(n.id); }}
-              disabled={!canAck}
-              className={`flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left text-sm ${canAck ? 'hover:bg-muted' : 'cursor-default'} ${n.isRead ? 'opacity-50' : ''}`}
+              onClick={() => {
+                if (canAck && !n.isRead) read.mutate(n.id);
+                // Go to what the alert is about.
+                if (n.entity === 'Component') router.push(`/components?open=${encodeURIComponent(n.entityId)}`);
+                else if (n.entity === 'PurchaseOrder') router.push('/orders');
+                setOpen(false);
+              }}
+              className={`flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left text-sm hover:bg-muted ${n.isRead ? 'opacity-50' : ''}`}
             >
               <span className={`rounded-full border border-current/30 px-2 py-0.5 text-xs font-semibold ${KIND_STYLES[n.kind] ?? ''}`}>{KIND_LABEL[n.kind] ?? n.kind.replace(/_/g, ' ')}</span>
               <span>{n.message}</span>

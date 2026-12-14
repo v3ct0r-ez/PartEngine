@@ -8,6 +8,7 @@ import { DesktopTitleBar } from '@/components/desktop-titlebar';
 import { DialogHost } from '@/components/ui-dialogs';
 import { RouteErrorBoundary } from '@/components/error-boundary';
 import { Logo } from '@/components/logo';
+import { MobileNav } from '@/components/mobile-nav';
 import { NotificationsBell } from '@/components/notifications-bell';
 import { SoundSync } from '@/components/sound-sync';
 import { ThemeApplier } from '@/components/theme';
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="flex-1 overflow-auto">
               <UpdateBanner />
               <div className="flex items-center justify-end gap-1 border-b border-border bg-card px-6 py-2">
+                <MobileNav />
                 <NotificationsBell />
                 <AccountMenu />
               </div>

@@ -48,6 +48,7 @@ export default function BomsPage() {
     if (!codeTouched) setCode(bomCodeFromName(name));
   }, [name, codeTouched]);
   const create = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => createBom({ code, name }),
     onSuccess: (b) => {
       setCode('');
@@ -100,7 +101,7 @@ export default function BomsPage() {
 
 function BomDetailView({ id, onChanged }: { id: string; onChanged: () => void }) {
   const qc = useQueryClient();
-  const { data: bom } = useQuery({ queryKey: ['bom', id], queryFn: () => getBom(id) });
+  const { data: bom, isError, error } = useQuery({ queryKey: ['bom', id], queryFn: () => getBom(id) });
   const [csv, setCsv] = useState('');
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['bom', id] });
@@ -122,7 +123,8 @@ function BomDetailView({ id, onChanged }: { id: string; onChanged: () => void })
     onError: (e) => toast((e as Error).message, 'error'),
   });
 
-  if (!bom) return null;
+  if (isError) return <p className="text-sm text-red-500">{(error as Error).message}</p>;
+  if (!bom) return <p className="text-sm text-muted-foreground">Caricamento…</p>;
 
   return (
     <div className="space-y-4">
@@ -165,7 +167,14 @@ function BomDetailView({ id, onChanged }: { id: string; onChanged: () => void })
         <p className="mb-2 text-xs text-muted-foreground">Colonne: MPN, Reference, Quantity (i componenti vengono associati per MPN/codice).</p>
         <textarea className={`${inp} h-28 w-full font-mono`} value={csv} onChange={(e) => setCsv(e.target.value)}
           placeholder={'MPN,Reference,Quantity\nRC0603FR-0710KL,"R1,R2",2'} />
-        <button onClick={() => importMut.mutate()} disabled={!csv || importMut.isPending}
+        <button
+          onClick={async () => {
+            const n = bom.lines.length;
+            if (n === 0 || (await confirmDialog(`L'import sostituisce le ${n} righe attuali del BOM. Continuare?`))) {
+              importMut.mutate();
+            }
+          }}
+          disabled={!csv || importMut.isPending}
           className="mt-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">Importa</button>
         {importMut.data && <span className="ml-3 text-xs text-muted-foreground">Importate {importMut.data.imported} ({importMut.data.matched} associate, {importMut.data.unmatched} no).</span>}
       </div>

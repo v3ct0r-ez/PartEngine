@@ -14,9 +14,20 @@ import { usePrefs } from '@/lib/preferences';
 import { playSound } from '@/lib/sound';
 import { useUiStore } from '@/lib/store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from '@/components/ui-dialogs';
 
-export default function ComponentsPage() {
+// useSearchParams needs a Suspense boundary in the App Router.
+export default function ComponentsRoute() {
+  return (
+    <Suspense fallback={null}>
+      <ComponentsPage />
+    </Suspense>
+  );
+}
+
+function ComponentsPage() {
   const { query, setQuery } = useUiStore();
   const [text, setText] = useState(query);
   useEffect(() => {
@@ -40,6 +51,19 @@ export default function ComponentsPage() {
   }
 
   const qc = useQueryClient();
+
+  // Deep link from a notification: /components?open=<id> opens that card.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const openId = searchParams.get('open');
+  useEffect(() => {
+    if (!openId) return;
+    getComponent(openId)
+      .then((c) => openComponent(c))
+      .catch(() => toast('Componente non trovato (forse è stato eliminato).', 'error'))
+      .finally(() => router.replace('/components'));
+  }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: listCategories });
 
   const [selected, setSelected] = useState<ComponentRow | null>(null);
@@ -192,7 +216,7 @@ export default function ComponentsPage() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void onSearchEnter(text); }}
-            placeholder='Ricerca — es. "resistenza 10k 1% 0603"'
+            placeholder='Ricerca — es. "resistenza 10k 1% 0603"' aria-label="Ricerca"
             className="w-80 rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
           <input
@@ -202,7 +226,7 @@ export default function ComponentsPage() {
                 (e.target as HTMLInputElement).value = '';
               }
             }}
-            placeholder="⌖ Scansiona QR…"
+            placeholder="⌖ Scansiona QR…" aria-label="Scansiona QR"
             className="w-40 rounded-md border border-border bg-background px-3 py-2 text-sm"
             title="Scanner USB: inquadra il QR del componente"
           />

@@ -13,7 +13,7 @@
  *   const v = await promptDialog('Nome?')    // returns Promise<string|null>
  */
 import { playSound } from '@/lib/sound';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 
 type Toast = { id: number; message: string; kind: 'info' | 'error' };
@@ -81,7 +81,11 @@ export function DialogHost() {
   return (
     <>
       {/* Toasts */}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2">
+      <div
+        className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2"
+        role="status"
+        aria-live="polite"
+      >
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -123,6 +127,21 @@ function PromptForm({
 }) {
   const [value, setValue] = useState(dialog.defaultValue);
   const isPrompt = dialog.type === 'prompt';
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  // Escape cancels; for a confirm the focus starts on the confirm button so the
+  // keyboard flow is Enter = yes, Esc = no.
+  useEffect(() => {
+    if (!isPrompt) confirmRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onDone(isPrompt ? null : false);
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [isPrompt, onDone]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => onDone(isPrompt ? null : false)}>
@@ -132,6 +151,9 @@ function PromptForm({
           e.preventDefault();
           onDone(isPrompt ? value : true);
         }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isPrompt ? 'Inserisci un valore' : 'Conferma'}
         className="w-full max-w-sm space-y-4 rounded-xl border border-border bg-background p-6 shadow-xl"
       >
         <p className="text-sm">{dialog.message}</p>
@@ -140,6 +162,7 @@ function PromptForm({
             autoFocus
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            aria-label={dialog.message}
             className="w-full rounded border border-border bg-background px-3 py-2 text-sm"
           />
         )}
@@ -151,7 +174,7 @@ function PromptForm({
           >
             Annulla
           </button>
-          <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+          <button ref={confirmRef} type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
             {isPrompt ? 'OK' : 'Conferma'}
           </button>
         </div>

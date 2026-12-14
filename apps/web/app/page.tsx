@@ -19,6 +19,7 @@ const ACCENT: Record<Accent, { box: string; value?: string }> = {
 export default function DashboardPage() {
   const { data } = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard });
   const dl = useMutation({
+    meta: { inlineError: true },
     mutationFn: ({ name, file }: { name: 'inventory' | 'value' | 'movements'; file: string }) =>
       downloadReport(name, file),
   });

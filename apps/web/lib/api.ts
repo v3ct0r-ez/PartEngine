@@ -899,9 +899,6 @@ export function listSavedViews(scope: string) {
 export function createSavedView(body: { name: string; scope: string; config: Record<string, unknown>; isDefault?: boolean }) {
   return request<SavedView>('/me/views', { method: 'POST', body: JSON.stringify(body) });
 }
-export function updateSavedView(id: string, body: { name?: string; config?: Record<string, unknown>; isDefault?: boolean }) {
-  return request<SavedView>(`/me/views/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
-}
 export function deleteSavedView(id: string) {
   return request<{ deleted: boolean }>(`/me/views/${id}`, { method: 'DELETE' });
 }

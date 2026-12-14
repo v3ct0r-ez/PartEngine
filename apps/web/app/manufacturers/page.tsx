@@ -1,5 +1,6 @@
 'use client';
 
+import { Modal } from '@/components/modal';
 import {
   createManufacturer,
   deleteManufacturer,
@@ -110,18 +111,16 @@ function EditModal({ manufacturer, onClose, onSaved }: { manufacturer: Manufactu
   });
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (name) save.mutate(); }}
-        className="w-full max-w-sm space-y-3 rounded-xl border border-border bg-background p-6 shadow-xl">
-        <h2 className="text-lg font-bold">Modifica produttore</h2>
-        <input className={`${inp} w-full`} placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        <input className={`${inp} w-full`} placeholder="Sito web" value={website} onChange={(e) => setWebsite(e.target.value)} />
+    <Modal title="Modifica produttore" onClose={onClose} size="sm">
+      <form onSubmit={(e) => { e.preventDefault(); if (name) save.mutate(); }} className="space-y-3">
+        <input className={`${inp} w-full`} placeholder="Nome" aria-label="Nome" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <input className={`${inp} w-full`} placeholder="Sito web" aria-label="Sito web" value={website} onChange={(e) => setWebsite(e.target.value)} />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!name || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{save.isPending ? '…' : 'Salva'}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 

@@ -29,6 +29,7 @@ export default function OrdersPage() {
   const [supplierId, setSupplierId] = useState('');
   const [lines, setLines] = useState<{ c: ComponentRow; quantity: number; unitPrice?: number }[]>([]);
   const create = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => createPurchaseOrder({
       code, supplierId,
       lines: lines.map((l) => ({ componentId: l.c.id, quantity: l.quantity, unitPrice: l.unitPrice })),
@@ -109,8 +110,9 @@ function OrderDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
       qc.invalidateQueries({ queryKey: [key] });
     }
   };
-  const submit = useMutation({ mutationFn: () => submitPurchaseOrder(id, locId), onSuccess: () => { refresh(); refreshStock(); } });
+  const submit = useMutation({ meta: { inlineError: true }, mutationFn: () => submitPurchaseOrder(id, locId), onSuccess: () => { refresh(); refreshStock(); } });
   const receive = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => receivePurchaseOrder(id, locId, po.data!.lines
       .map((l) => ({ lineId: l.id, quantity: Number(recv[l.id] || 0) }))
       .filter((x) => x.quantity > 0)),
@@ -162,7 +164,7 @@ function OrderDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
             <select className={inp} value={locId} onChange={(e) => setLocId(e.target.value)}>
               <option value="">—</option>
               {/* Stock lives in slots, not the root containers — match the movements convention. */}
-              {locations.filter((l) => l.parentId != null).map((l) => <option key={l.id} value={l.id}>{l.code} ({l.kind})</option>)}
+              {locations.filter((l) => l.parentId != null).map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}
             </select></label>
           {p.status === 'DRAFT' ? (
             <button onClick={() => submit.mutate()} disabled={!locId || submit.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">Invia ordine</button>

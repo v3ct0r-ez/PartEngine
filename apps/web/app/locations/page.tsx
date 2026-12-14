@@ -16,6 +16,7 @@ import {
 } from '@/lib/api';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
 import { LabelPreviewModal } from '@/components/label-preview';
+import { Modal as SharedModal } from '@/components/modal';
 import { QrIcon } from '@/components/label-button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -270,12 +271,9 @@ function LocationRow({
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm space-y-3 rounded-xl border border-border bg-background p-6 shadow-xl">
-        <h2 className="text-lg font-bold">{title}</h2>
-        {children}
-      </div>
-    </div>
+    <SharedModal title={title} onClose={onClose} size="sm">
+      {children}
+    </SharedModal>
   );
 }
 
@@ -305,9 +303,9 @@ function WarehouseModal({
   return (
     <Modal title={existing ? 'Modifica magazzino' : 'Nuovo magazzino'} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (code && name) save.mutate(); }} className="space-y-3">
-        <input className={`${inp} w-full`} placeholder="Codice (es. WH1)" value={code} onChange={(e) => setCode(e.target.value)} />
-        <input className={`${inp} w-full`} placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className={`${inp} w-full`} placeholder="Indirizzo (opzionale)" value={address ?? ''} onChange={(e) => setAddress(e.target.value)} />
+        <input className={`${inp} w-full`} placeholder="Codice (es. WH1)" aria-label="Codice" value={code} onChange={(e) => setCode(e.target.value)} />
+        <input className={`${inp} w-full`} placeholder="Nome" aria-label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className={`${inp} w-full`} placeholder="Indirizzo (opzionale)" aria-label="Indirizzo" value={address ?? ''} onChange={(e) => setAddress(e.target.value)} />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!code || !name || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">

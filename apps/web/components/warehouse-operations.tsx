@@ -105,10 +105,12 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
   const [allocLoc, setAllocLoc] = useState('');
   const [allocQty, setAllocQty] = useState('');
   const reserve = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => reserveStock({ componentId, locationId: allocLoc, quantity: Number(allocQty) }),
     onSuccess: () => { toast('Quantità prenotata'); setAllocQty(''); refresh(); },
   });
   const release = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => releaseStock({ componentId, locationId: allocLoc, quantity: Number(allocQty) }),
     onSuccess: () => { toast('Prenotazione rilasciata'); setAllocQty(''); refresh(); },
   });

@@ -1,5 +1,6 @@
 'use client';
 
+import { Modal } from '@/components/modal';
 import {
   createSupplier,
   deleteSupplier,
@@ -145,10 +146,8 @@ function EditModal({ supplier, onClose, onSaved }: { supplier: Supplier; onClose
   });
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (name) save.mutate(); }}
-        className="w-full max-w-md space-y-3 rounded-xl border border-border bg-background p-6 shadow-xl">
-        <h2 className="text-lg font-bold">Modifica fornitore</h2>
+    <Modal title="Modifica fornitore" onClose={onClose} size="md">
+      <form onSubmit={(e) => { e.preventDefault(); if (name) save.mutate(); }} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Nome" value={name} onChange={setName} />
           <Field label="Email" value={email} onChange={setEmail} />
@@ -166,7 +165,7 @@ function EditModal({ supplier, onClose, onSaved }: { supplier: Supplier; onClose
           <button type="submit" disabled={!name || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{save.isPending ? '…' : 'Salva'}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 

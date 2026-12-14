@@ -1,6 +1,7 @@
 'use client';
 
 import { buildLabelHtml, printLabelHtml, type LabelSpec } from '@/lib/label';
+import { Modal } from '@/components/modal';
 import { usePrefs } from '@/lib/preferences';
 import { useEffect, useState } from 'react';
 
@@ -26,9 +27,8 @@ export function LabelPreviewModal({ spec, onClose }: { spec: LabelSpec; onClose:
   const scale = Math.min(3.4, 170 / label.widthMm);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="space-y-4 rounded-xl border border-border bg-background p-6 text-center shadow-xl">
-        <h2 className="text-lg font-bold">Anteprima etichetta</h2>
+    <Modal title="Anteprima etichetta" onClose={onClose} size="xl" dismissOnBackdrop>
+      <div className="space-y-4 text-center">
         <p className="text-xs text-muted-foreground">
           Etichetta {label.widthMm}×{label.heightMm} mm — anteprima fedele alla stampa.
         </p>
@@ -54,6 +54,6 @@ export function LabelPreviewModal({ spec, onClose }: { spec: LabelSpec; onClose:
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

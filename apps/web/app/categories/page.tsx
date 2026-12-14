@@ -14,6 +14,8 @@ import {
   type CategoryField,
   type FieldType,
 } from '@/lib/api';
+import { confirmDialog, toast } from '@/components/ui-dialogs';
+import { FIELD_TYPE_LABEL } from '@/lib/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
@@ -38,6 +40,7 @@ export default function CategoriesPage() {
   const [parentId, setParentId] = useState('');
   const [codePrefix, setCodePrefix] = useState('');
   const create = useMutation({
+    meta: { inlineError: true },
     mutationFn: () =>
       createCategory({
         slug,
@@ -109,7 +112,13 @@ export default function CategoriesPage() {
 
         <div className="flex-1">
           {selected ? (
-            <CategoryDetail key={selected.id} category={selected} onChange={refresh} onDelete={() => delCat.mutate(selected.id)} delError={(delCat.error as Error)?.message} />
+            <CategoryDetail key={selected.id} category={selected} onChange={refresh} onDelete={async () => {
+              const n = selected._count?.components ?? 0;
+              const what = selected.isGroup ? 'il gruppo' : 'la categoria';
+              if (await confirmDialog(`Eliminare ${what} «${selected.name}»?${n ? ` Contiene ${n} componenti: l'eliminazione verrà rifiutata.` : ''}`)) {
+                delCat.mutate(selected.id);
+              }
+            }} delError={(delCat.error as Error)?.message} />
           ) : (
             <p className="text-sm text-muted-foreground">Seleziona una categoria.</p>
           )}
@@ -157,6 +166,7 @@ function CategoryFields({ category, onChange }: { category: Category; onChange: 
   const [required, setRequired] = useState(false);
 
   const add = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => addCategoryField(category.id, {
       key, label, type, unit: unit || undefined,
       options: type === 'ENUM' ? options.split(',').map((o) => o.trim()).filter(Boolean) : undefined,
@@ -177,7 +187,22 @@ function CategoryFields({ category, onChange }: { category: Category; onChange: 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => reorderCategoryFields(category.id, ids),
     onSuccess: onChange,
+    // The list was reordered optimistically: put it back if the save failed.
+    onError: (e) => {
+      setItems(category.fields);
+      toast(`Ordine non salvato: ${(e as Error).message}`, 'error');
+    },
   });
+  /** Keyboard-accessible alternative to drag & drop. */
+  function move(id: string, dir: -1 | 1) {
+    const ids = items.map((f) => f.id);
+    const i = ids.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setItems(ids.map((x) => items.find((f) => f.id === x)!));
+    reorder.mutate(ids);
+  }
   function handleDrop(targetId: string) {
     const from = dragId.current;
     clearDrag();
@@ -204,7 +229,13 @@ function CategoryFields({ category, onChange }: { category: Category; onChange: 
               isDragging={draggingId === f.id}
               isOver={overId === f.id && draggingId !== f.id}
               onSaved={onChange}
-              onDelete={() => del.mutate(f.id)}
+              onDelete={async () => {
+                if (await confirmDialog(`Eliminare il parametro «${f.label}»? Il valore verrà rimosso da tutti i componenti di questa categoria.`)) {
+                  del.mutate(f.id);
+                }
+              }}
+              onMoveUp={() => move(f.id, -1)}
+              onMoveDown={() => move(f.id, 1)}
               onDragStart={() => { dragId.current = f.id; setDraggingId(f.id); }}
               onDragOverRow={() => setOverId(f.id)}
               onDropRow={() => handleDrop(f.id)}
@@ -218,7 +249,7 @@ function CategoryFields({ category, onChange }: { category: Category; onChange: 
       <form onSubmit={(e) => { e.preventDefault(); if (key && label) add.mutate(); }} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-4">
         <Field l="Chiave"><input className={inp} value={key} onChange={(e) => setKey(e.target.value)} placeholder="resistance" /></Field>
         <Field l="Etichetta"><input className={inp} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Valore" /></Field>
-        <Field l="Tipo"><select className={inp} value={type} onChange={(e) => setType(e.target.value as FieldType)}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field l="Tipo"><select className={inp} value={type} onChange={(e) => setType(e.target.value as FieldType)}>{FIELD_TYPES.map((t) => <option key={t} value={t}>{FIELD_TYPE_LABEL[t] ?? t}</option>)}</select></Field>
         {type === 'QUANTITY' && <Field l="Unità"><input className={inp} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Ω" /></Field>}
         {type === 'ENUM' && <Field l="Opzioni (virgola)"><input className={inp} value={options} onChange={(e) => setOptions(e.target.value)} placeholder="N, P" /></Field>}
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> obbligatorio</label>
@@ -240,6 +271,8 @@ function EditableFieldRow({
   onSaved,
   onDelete,
   onDragStart,
+  onMoveUp,
+  onMoveDown,
   onDragOverRow,
   onDropRow,
   onDragEnd,
@@ -250,6 +283,8 @@ function EditableFieldRow({
   onSaved: () => void;
   onDelete: () => void;
   onDragStart: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
   onDragOverRow: () => void;
   onDropRow: () => void;
   onDragEnd: () => void;
@@ -286,10 +321,14 @@ function EditableFieldRow({
         onDrop={onDropRow}
         onDragEnd={onDragEnd}
       >
-        <td className={`select-none px-2 text-center text-base ${isDragging ? 'cursor-grabbing text-primary' : 'cursor-grab text-muted-foreground hover:text-foreground'}`} title="Trascina per riordinare">☰</td>
+        <td className={`select-none whitespace-nowrap px-2 text-center text-base ${isDragging ? 'cursor-grabbing text-primary' : 'cursor-grab text-muted-foreground hover:text-foreground'}`} title="Trascina per riordinare">
+          <span aria-hidden>☰</span>
+          <button type="button" onClick={onMoveUp} aria-label={`Sposta su ${field.label}`} className="ml-1 px-0.5 text-xs hover:text-foreground">▲</button>
+          <button type="button" onClick={onMoveDown} aria-label={`Sposta giù ${field.label}`} className="px-0.5 text-xs hover:text-foreground">▼</button>
+        </td>
         <td className="px-3 py-2 font-mono text-xs">{field.key}</td>
         <td className="px-3 py-2">{field.label}</td>
-        <td className="px-3 py-2">{field.type}</td>
+        <td className="px-3 py-2">{FIELD_TYPE_LABEL[field.type] ?? field.type}</td>
         <td className="px-3 py-2">{field.unit ?? '—'}</td>
         <td className="px-3 py-2 text-xs">{field.type === 'ENUM' ? (field.options ?? []).join(', ') : field.required ? 'obbligatorio' : '—'}</td>
         <td className="px-3 py-2 text-right">
@@ -304,7 +343,7 @@ function EditableFieldRow({
       <td className="px-2 text-center text-muted-foreground">☰</td>
       <td className="px-3 py-2 font-mono text-xs">{field.key}</td>
       <td className="px-2 py-2"><input className={inp} value={label} onChange={(e) => setLabel(e.target.value)} /></td>
-      <td className="px-2 py-2"><select className={inp} value={type} onChange={(e) => setType(e.target.value as FieldType)}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</select></td>
+      <td className="px-2 py-2"><select className={inp} value={type} onChange={(e) => setType(e.target.value as FieldType)}>{FIELD_TYPES.map((t) => <option key={t} value={t}>{FIELD_TYPE_LABEL[t] ?? t}</option>)}</select></td>
       <td className="px-2 py-2">{type === 'QUANTITY' && <input className={inp} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Ω" />}</td>
       <td className="px-2 py-2">{type === 'ENUM'
         ? <input className={inp} value={options} onChange={(e) => setOptions(e.target.value)} placeholder="N, P" />

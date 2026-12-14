@@ -1,9 +1,11 @@
 'use client';
 
+import { Modal } from '@/components/modal';
 import { changeMyPassword, getMe, logout, type ThemePref } from '@/lib/api';
 import { useTheme } from '@/components/theme';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useDismiss } from '@/lib/hooks';
+import { useCallback, useRef, useState } from 'react';
 
 const THEMES: { value: ThemePref; label: string }[] = [
   { value: 'system', label: 'Sistema' },
@@ -15,11 +17,13 @@ export function AccountMenu() {
   const me = useQuery({ queryKey: ['me'], queryFn: getMe, retry: false });
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useDismiss(rootRef, useCallback(() => setOpen(false), []), open);
   const [theme, setTheme] = useTheme();
 
   return (
-    <div className="relative">
-      <button onClick={() => setOpen((o) => !o)} className="rounded-md px-3 py-2 text-sm hover:bg-muted">
+    <div className="relative" ref={rootRef}>
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="rounded-md px-3 py-2 text-sm hover:bg-muted">
         {me.data?.email ?? 'Account'} ▾
       </button>
       {open && (
@@ -73,9 +77,8 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <form onClick={(e) => e.stopPropagation()} onSubmit={submit} className="w-full max-w-sm space-y-3 rounded-xl border border-border bg-background p-6 shadow-xl">
-        <h2 className="text-lg font-bold">Cambia password</h2>
+    <Modal title="Cambia password" onClose={onClose} size="sm">
+      <form onSubmit={submit} className="space-y-3">
         {done ? (
           <>
             <p className="text-sm text-green-600">Password aggiornata.</p>
@@ -83,9 +86,9 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <input className={fld} type="password" placeholder="Password attuale" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-            <input className={fld} type="password" placeholder="Nuova password (min 8)" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
-            <input className={fld} type="password" placeholder="Conferma nuova password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+            <input className={fld} type="password" placeholder="Password attuale" aria-label="Password attuale" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
+            <input className={fld} type="password" placeholder="Nuova password (min 8)" aria-label="Nuova password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+            <input className={fld} type="password" placeholder="Conferma nuova password" aria-label="Conferma nuova password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
             {error && <p className="text-sm text-red-500">{error}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
@@ -94,6 +97,6 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           </>
         )}
       </form>
-    </div>
+    </Modal>
   );
 }

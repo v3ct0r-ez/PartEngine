@@ -19,6 +19,8 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 
 export const FIELD_TYPE_LABEL: Record<string, string> = {
+  STRING: 'Testo breve',
+  DATE: 'Data',
   QUANTITY: 'Quantità con unità',
   NUMBER: 'Numero',
   TEXT: 'Testo',

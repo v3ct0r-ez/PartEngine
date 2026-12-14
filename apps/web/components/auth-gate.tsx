@@ -119,10 +119,10 @@ function SetupForm({ onDone }: { onDone: () => void }) {
   return (
     <Shell title="Setup" subtitle="Primo avvio: crea l'account amministratore">
       <form onSubmit={submit} className="space-y-3">
-        <input className={fld} name="fullName" autoComplete="name" placeholder="Nome completo (es. Mario Rossi)" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-        <input className={fld} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
-        <input className={fld} type="password" placeholder="Password (min 8)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-        <input className={fld} type="password" placeholder="Conferma password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+        <input className={fld} name="fullName" autoComplete="name" placeholder="Nome completo (es. Mario Rossi)" aria-label="Nome completo" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <input className={fld} type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+        <input className={fld} type="password" placeholder="Password (min 8)" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+        <input className={fld} type="password" placeholder="Conferma password" aria-label="Conferma password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
         {error && <p className="text-sm text-red-500">{error}</p>}
         <button type="submit" disabled={busy || !email || !fullName || !password}
           className={btn}>
@@ -157,8 +157,8 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   return (
     <Shell title="Accesso" subtitle="Accedi per continuare">
       <form onSubmit={submit} className="space-y-3">
-        <input className={fld} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
-        <input className={fld} type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        <input className={fld} type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+        <input className={fld} type="password" placeholder="Password" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         {error && <p className="text-sm text-red-500">{error}</p>}
         <button type="submit" disabled={busy || !email || !password}
           className={btn}>

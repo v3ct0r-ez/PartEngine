@@ -11,7 +11,8 @@ import {
   setUserRole,
   type UserRole,
 } from '@/lib/api';
-import { promptDialog, toast } from '@/components/ui-dialogs';
+import { confirmDialog, promptDialog, toast } from '@/components/ui-dialogs';
+import { ROLE_LABEL } from '@/lib/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -33,6 +34,7 @@ export default function UsersPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('TECHNICIAN');
   const create = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => createUser({ email, fullName, password, role }),
     onSuccess: () => { setEmail(''); setFullName(''); setPassword(''); refresh(); },
   });
@@ -42,6 +44,7 @@ export default function UsersPage() {
   const [warehouseId, setWarehouseId] = useState('');
   const [canWrite, setCanWrite] = useState(true);
   const grant = useMutation({
+    meta: { inlineError: true },
     mutationFn: () => grantWarehouseAccess({ userId, warehouseId, canWrite }),
     onSuccess: refresh,
   });
@@ -88,7 +91,7 @@ export default function UsersPage() {
         <Field l="Email"><input className={inp} type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field l="Nome"><input className={inp} name="fullName" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
         <Field l="Password (min 8)"><input className={inp} type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        <Field l="Ruolo"><select className={inp} value={role} onChange={(e) => setRole(e.target.value as UserRole)}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
+        <Field l="Ruolo"><select className={inp} value={role} onChange={(e) => setRole(e.target.value as UserRole)}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select></Field>
         <button type="submit" disabled={!email || !fullName || password.length < 8 || create.isPending}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">+ Crea utente</button>
         {create.isError && <span className="text-xs text-red-500">{(create.error as Error).message}</span>}
@@ -106,8 +109,14 @@ export default function UsersPage() {
                 <td className="px-3 py-2">{u.fullName}</td>
                 <td className="px-3 py-2">
                   <select className={inp} value={u.role} disabled={u.id === me.data?.id}
-                    onChange={(e) => changeRole.mutate({ id: u.id, role: e.target.value as UserRole })}>
-                    {ROLES.map((r) => <option key={r}>{r}</option>)}
+                    aria-label={`Ruolo di ${u.email}`}
+                    onChange={async (e) => {
+                      const next = e.target.value as UserRole;
+                      if (await confirmDialog(`Cambiare il ruolo di ${u.email} in «${ROLE_LABEL[next] ?? next}»? L'utente dovrà accedere di nuovo.`)) {
+                        changeRole.mutate({ id: u.id, role: next });
+                      }
+                    }}>
+                    {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}
                   </select>
                 </td>
                 <td className="px-3 py-2 text-xs">
@@ -125,7 +134,10 @@ export default function UsersPage() {
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex gap-2 text-xs">
-                    <button onClick={() => toggleActive.mutate({ id: u.id, isActive: !u.isActive })}
+                    <button onClick={async () => {
+                      if (u.isActive && !(await confirmDialog(`Disattivare ${u.email}? Non potrà più accedere finché non viene riattivato.`))) return;
+                      toggleActive.mutate({ id: u.id, isActive: !u.isActive });
+                    }}
                       disabled={u.id === me.data?.id}
                       className="rounded border border-border px-2 py-1 hover:bg-muted disabled:opacity-40">
                       {u.isActive ? 'Disattiva' : 'Attiva'}
