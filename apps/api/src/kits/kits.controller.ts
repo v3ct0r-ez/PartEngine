@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/roles.decorator';
 import { WarehouseAccessService, type Actor } from '../auth/warehouse-access.service';
-import { BuildKitDto, CreateKitDto } from './kits.dto';
+import { BuildKitDto, CreateKitDto, KitFromBomDto, ReplaceKitLinesDto, UpdateKitDto } from './kits.dto';
 import { KitsService } from './kits.service';
 
 @ApiTags('kits')
@@ -28,6 +28,30 @@ export class KitsController {
   @Post()
   create(@Body() dto: CreateKitDto) {
     return this.kits.create(dto);
+  }
+
+  @Roles('WAREHOUSE_MANAGER', 'TECHNICIAN')
+  @Post('from-bom/:bomId')
+  fromBom(@Param('bomId') bomId: string, @Body() dto: KitFromBomDto) {
+    return this.kits.fromBom(bomId, dto);
+  }
+
+  @Roles('WAREHOUSE_MANAGER', 'TECHNICIAN')
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateKitDto) {
+    return this.kits.update(id, dto);
+  }
+
+  @Roles('WAREHOUSE_MANAGER', 'TECHNICIAN')
+  @Put(':id/lines')
+  replaceLines(@Param('id') id: string, @Body() dto: ReplaceKitLinesDto) {
+    return this.kits.replaceLines(id, dto.lines);
+  }
+
+  @Roles('WAREHOUSE_MANAGER')
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.kits.remove(id);
   }
 
   @Roles('WAREHOUSE_MANAGER', 'TECHNICIAN')
