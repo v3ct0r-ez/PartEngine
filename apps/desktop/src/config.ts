@@ -74,8 +74,18 @@ type Secrets = { access: string; refresh: string; pg: string };
  * the JWT signing secrets and the embedded Postgres password. A fresh install
  * gets a random DB password; an existing cluster (initialised with the old
  * fixed password) keeps it, otherwise the app could no longer connect. */
+/** Per-install secrets file (JWT secrets + embedded Postgres password). */
+export function secretsFilePath(): string {
+  return path.join(app.getPath('userData'), 'secrets.json');
+}
+
+/** Marker written by "Ripristina backup"; applied at the next start. */
+export function restoreMarkerPath(): string {
+  return path.join(app.getPath('userData'), 'restore-pending.json');
+}
+
 function loadOrCreateSecrets(dataDir: string): Secrets {
-  const file = path.join(app.getPath('userData'), 'secrets.json');
+  const file = secretsFilePath();
   let stored: Partial<Secrets> = {};
   try {
     stored = JSON.parse(fs.readFileSync(file, 'utf8'));

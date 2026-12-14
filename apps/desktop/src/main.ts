@@ -5,6 +5,8 @@ import * as path from 'node:path';
 import { BackupService } from './backup';
 import {
   loadConfig,
+  restoreMarkerPath,
+  secretsFilePath,
   readUserSettings,
   settingsFilePath,
   writeUserSettings,
@@ -50,6 +52,10 @@ let mainWindow: BrowserWindow | undefined;
 let loadingWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let shuttingDown = false;
+/** True once the DB, API and UI all started — gates the shutdown backup. */
+let startedOk = false;
+/** A restore was requested: skip the shutdown backup, relaunch applies it. */
+let restoring = false;
 
 // ── Progress reporting to the loading window ─────────────────
 let loadingReady = false;
@@ -88,11 +94,21 @@ async function bootstrap() {
   createLoadingWindow(); // show something immediately, before the heavy work
 
   cfg = loadConfig();
-  log(`config: packaged=${cfg.isPackaged} apiPort=${cfg.apiPort} webPort=${cfg.webPort}`);
+  // A restore requested from Settings is applied now — before Postgres starts
+  // and before the secrets are used — then the config is reloaded (the restored
+  // cluster comes with its own DB password).
+  if (BackupService.applyPendingRestore(cfg, secretsFilePath(), restoreMarkerPath())) {
+    progress('Ripristino del backup…');
+    cfg = loadConfig();
+  }
+  log(`config: packaged=${cfg.isPackaged} apiPort=${cfg.apiPort} webPort=${cfg.webPort} version=${app.getVersion()}`);
   db = new DatabaseManager(cfg, progress);
-  services = new ServiceManager(cfg, progress);
+  services = new ServiceManager(cfg, progress, (message) => {
+    log(message, 'error');
+    dialog.showErrorBox('PartEngine', message);
+  });
   updater = new UpdaterManager(() => mainWindow);
-  backup = new BackupService(cfg);
+  backup = new BackupService(cfg, secretsFilePath(), app.getVersion());
   registerIpc();
 
   await db.start(); // embedded Postgres + migrations
@@ -103,6 +119,7 @@ async function bootstrap() {
   createMainWindow();
   createTray();
   updater.init(cfg.isPackaged); // electron-updater (GitHub Releases, NSIS)
+  startedOk = true;
   log('PartEngine is ready.');
 }
 
@@ -130,7 +147,8 @@ function sanitizeSettings(patch: unknown): UserSettings {
   }
   if (p.backupKeep !== undefined) {
     const n = Math.floor(Number(p.backupKeep));
-    if (Number.isFinite(n) && n >= 0) out.backupKeep = Math.min(n, 1000);
+    // At least 1: keeping 0 would delete the backup that was just made.
+    if (Number.isFinite(n) && n >= 1) out.backupKeep = Math.min(n, 1000);
   }
   if (typeof p.printerName === 'string') out.printerName = p.printerName.slice(0, 200);
   return out;
@@ -138,6 +156,39 @@ function sanitizeSettings(patch: unknown): UserSettings {
 
 // Settings bridge (consumed by the web /settings page via the preload).
 function registerIpc() {
+  // Real app version for the renderer (sandboxed preload can't read env).
+  ipcMain.on('app:version', (e) => {
+    e.returnValue = app.getVersion();
+  });
+
+  // Restore a backup: confirm natively (renderer content can't trigger it
+  // silently), record the request, then restart — it's applied before
+  // Postgres starts on the next launch.
+  ipcMain.handle('settings:restoreBackup', async (_e, name: unknown) => {
+    if (typeof name !== 'string' || !backup) return { ok: false, error: 'Backup non valido' };
+    const choice = await dialog.showMessageBox({
+      type: 'warning',
+      buttons: ['Ripristina e riavvia', 'Annulla'],
+      defaultId: 1,
+      cancelId: 1,
+      title: 'Ripristina backup',
+      message: `Ripristinare il backup «${name}»?`,
+      detail:
+        'PartEngine verrà riavviato. Database e allegati attuali verranno sostituiti da quelli del backup ' +
+        '(i dati attuali vengono conservati in una cartella "…before-restore" per sicurezza).',
+    });
+    if (choice.response !== 0) return { ok: false, cancelled: true };
+    try {
+      backup.requestRestore(name, restoreMarkerPath());
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+    restoring = true;
+    app.relaunch();
+    app.quit();
+    return { ok: true };
+  });
+
   // Window controls for the frameless main window (custom title bar).
   ipcMain.handle('win:minimize', () => mainWindow?.minimize());
   ipcMain.handle('win:maximize', () => {
@@ -162,7 +213,7 @@ function registerIpc() {
       configFile: settingsFilePath(),
     },
     backupEnabled: backup?.enabled ?? false,
-    backups: backup?.list().map((b) => ({ name: b.name, at: b.at.toISOString() })) ?? [],
+    backups: backup?.list().map((b) => ({ name: b.name, at: b.at.toISOString(), complete: b.complete })) ?? [],
   }));
   ipcMain.handle('settings:save', (_e, patch: unknown) => {
     // The renderer is web content; never trust the patch shape. Whitelist the
@@ -394,12 +445,15 @@ function firstLanIp(): string {
   return '127.0.0.1';
 }
 
-function fatal(err: Error) {
+// Accepts anything: some libraries reject with no Error object at all, which
+// used to crash here on `err.stack` and show "undefined" to the user.
+function fatal(reason: unknown) {
+  const err = reason instanceof Error ? reason : new Error(String(reason ?? 'Errore sconosciuto'));
   log(`FATAL: ${err.stack ?? err.message}`, 'error');
   try {
     dialog.showErrorBox(
       'PartEngine — avvio fallito',
-      `${err.message}\n\nLog: %APPDATA%\\PartEngine\\logs\\partengine.log`,
+      `${err.message}\n\nLog: ${path.join(app.getPath('logs'), 'partengine.log')}`,
     );
   } catch {
     /* dialog may be unavailable very early */
@@ -424,7 +478,11 @@ async function gracefulShutdown() {
       log(`DB stop failed; skipping cold backup: ${(err as Error).message}`, 'error');
     }
   }
-  if (stopped) {
+  // Back up only after a session that started successfully: backing up after a
+  // failed start would rotate good backups out with broken copies. Skip it too
+  // when a restore is pending (it would overwrite nothing useful and could prune
+  // the very backup being restored).
+  if (stopped && startedOk && !restoring) {
     try {
       backup?.backupColdSync();
     } catch {

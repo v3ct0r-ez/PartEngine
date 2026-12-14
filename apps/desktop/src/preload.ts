@@ -11,7 +11,9 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('partengine', {
   isDesktop: true,
   platform: process.platform,
-  version: process.env.APP_VERSION ?? '0.0.1',
+  // From the main process (app.getVersion() = the released version); a sandboxed
+  // preload can't see the main process environment.
+  version: String(ipcRenderer.sendSync('app:version') ?? ''),
   updater: {
     status: () => ipcRenderer.invoke('updater:status'),
     check: () => ipcRenderer.invoke('updater:check'),
@@ -29,6 +31,8 @@ contextBridge.exposeInMainWorld('partengine', {
     save: (patch: unknown) => ipcRenderer.invoke('settings:save', patch),
     pickFolder: () => ipcRenderer.invoke('settings:pickFolder'),
     openPath: (p: string) => ipcRenderer.invoke('settings:openPath', p),
+    /** Restore a backup (native confirmation, then the app restarts). */
+    restoreBackup: (name: string) => ipcRenderer.invoke('settings:restoreBackup', name),
   },
   window: {
     minimize: () => ipcRenderer.invoke('win:minimize'),

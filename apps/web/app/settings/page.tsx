@@ -8,6 +8,7 @@ export default function SettingsPage() {
   const [data, setData] = useState<DesktopSettings | null>(null);
   const [printers, setPrinters] = useState<DesktopPrinter[]>([]);
   const [saved, setSaved] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   useEffect(() => {
     const desktop = typeof window !== 'undefined' && !!window.partengine?.isDesktop;
@@ -114,13 +115,38 @@ export default function SettingsPage() {
         </div>
         <ul className="space-y-1 text-sm">
           {data.backups.map((bk) => (
-            <li key={bk.name} className="flex justify-between border-b border-border py-1">
-              <span className="font-mono text-xs">{bk.name}</span>
-              <span className="text-xs text-muted-foreground">{new Date(bk.at).toLocaleString()}</span>
+            <li key={bk.name} className="flex items-center gap-3 border-b border-border py-1.5">
+              <span className="flex-1 text-sm">
+                {new Date(bk.at).toLocaleString('it-IT')}
+                {bk.complete === false && (
+                  <span className="ml-2 text-xs text-amber-600" title="Backup di una versione precedente: contiene solo il database, non gli allegati">
+                    solo database
+                  </span>
+                )}
+              </span>
+              <span className="hidden font-mono text-[11px] text-muted-foreground md:inline">{bk.name}</span>
+              {b.restoreBackup && (
+                <button
+                  onClick={async () => {
+                    setRestoreError(null);
+                    const r = await b.restoreBackup!(bk.name);
+                    if (!r.ok && !r.cancelled) setRestoreError(r.error ?? 'Ripristino non riuscito');
+                  }}
+                  className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-muted"
+                >
+                  Ripristina
+                </button>
+              )}
             </li>
           ))}
           {data.backups.length === 0 && <li className="text-xs text-muted-foreground">Nessun backup ancora (vengono creati alla chiusura).</li>}
         </ul>
+        {restoreError && <p className="mt-2 text-xs text-red-500">{restoreError}</p>}
+        <p className="mt-2 text-xs text-muted-foreground">
+          Ogni backup contiene database, allegati e chiavi: si può ripristinare anche su un altro PC copiando la
+          cartella di backup e scegliendola qui. Il ripristino riavvia PartEngine e conserva i dati attuali in una
+          cartella «…before-restore».
+        </p>
       </div>
 
       {saved && <p className="text-sm text-amber-600">Impostazione salvata — riavvia PartEngine per applicarla.</p>}

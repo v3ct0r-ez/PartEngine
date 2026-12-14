@@ -14,7 +14,7 @@ export interface DesktopSettings {
   settings: { dataDir?: string; storageDir?: string; backupDir?: string; backupKeep?: number; printerName?: string };
   paths: { dataDir: string; storageDir: string; backupDir: string; configFile: string };
   backupEnabled: boolean;
-  backups: { name: string; at: string }[];
+  backups: { name: string; at: string; complete?: boolean }[];
 }
 
 export interface DesktopPrinter {
@@ -39,6 +39,7 @@ export interface PartEngineBridge {
     save: (patch: { dataDir?: string; storageDir?: string; backupDir?: string; backupKeep?: number; printerName?: string }) => Promise<{ ok: boolean }>;
     pickFolder: () => Promise<string | null>;
     openPath: (p: string) => Promise<string>;
+    restoreBackup?: (name: string) => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
   };
   window: {
     minimize: () => void;

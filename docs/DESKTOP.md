@@ -14,13 +14,19 @@ enterprise stack locally, with an optional switch to expose it on the LAN for mu
 ```
  Electron main process (apps/desktop)
    1. Loading splash window
+   0. Pending backup restore (requested from Settings) is applied first
    2. DatabaseManager → start embedded PostgreSQL in %APPDATA%/PartEngine/pgdata
-        • first run: initialise cluster + create DB
-        • every run: prisma migrate deploy + 001_search.sql (FTS/trgm)
-   3. ServiceManager → spawn API (Electron's bundled Node, ELECTRON_RUN_AS_NODE)
-        • wait for GET /api/health  (db: true)
+        • port check, then: first run → initialise cluster
+        • every run: ensure the DB exists, apply pending migrations from
+          prisma/migrations (custom runner, _pe_migrations; each migration and
+          its bookkeeping row commit in ONE transaction)
+        • Postgres' own output goes to the app log as [pg] lines
+   3. ServiceManager → port checks, spawn API (Electron's bundled Node, ELECTRON_RUN_AS_NODE)
+        • wait for GET /api/health  (db: true); fail fast if the process exits
       → spawn Next.js standalone server
-        • wait for HTTP 200
+        • wait for our server (X-Powered-By: Next.js)
+        • after startup a crashed API/UI is restarted automatically (backoff,
+          max 5 in 5 min, then the user is told)
    4. BrowserWindow loads http://127.0.0.1:<webPort>  ·  loading splash closes
    5. Tray icon (keeps the all-in-one server alive in the background; shows LAN URL)
 
@@ -44,9 +50,13 @@ clashes. Data lives in `%APPDATA%/PartEngine` and is **never** touched by update
 
 | File | Responsibility |
 |------|----------------|
-| `config.ts` | ports, paths, packaged-vs-dev resource resolution, `DATABASE_URL` |
-| `database.ts` | embedded PostgreSQL lifecycle + migrations |
-| `services.ts` | spawn API/Next as child Node procs; health-gated startup |
+| `config.ts` | ports, paths, packaged-vs-dev resource resolution, per-install secrets (`secrets.json`: JWT + DB password), `DATABASE_URL` |
+| `database.ts` | embedded PostgreSQL lifecycle (clean `pg_ctl stop -m fast`) + transactional migrations |
+| `services.ts` | spawn API/Next as child Node procs; health-gated startup; auto-restart on crash |
+| `backup.ts` | full cold backups (DB + attachments + secrets) and restore |
+| `updater.ts` | electron-updater (GitHub Releases) bridged to the UI |
+| `ports.ts` | free-port checks with user-readable errors |
+| `log.ts` | synchronous app log with size rotation (10 MB × 5) |
 | `main.ts` | app lifecycle, loading/main windows, tray, single-instance, graceful shutdown |
 | `preload.ts` | locked-down bridge (contextIsolation on, nodeIntegration off) |
 
@@ -151,7 +161,7 @@ stays WIN1252, so delete `%APPDATA%\PartEngine\pgdata` once to re-initialise.
 ## First run / initial account
 
 No default password is shipped. On first launch the database has the seeded
-**catalog** (taxonomy + demo parts) but **no users**, so the app shows a
+**catalog** (taxonomy + the default warehouse, no demo parts) but **no users**, so the app shows a
 **"Create administrator"** screen (`GET /auth/status` → `needsSetup`). The user
 sets their own email + password → a `SUPER_ADMIN` is created via the public
 `POST /auth/setup` (allowed only while zero users exist) and they're logged in.
@@ -171,8 +181,33 @@ a native folder picker:
 - **Attachments folder** — safe on a NAS (plain files).
 - **Backup folder** — set it to a NAS path to get an automatic **cold backup on
   shutdown** (the server is stopped, so the copied cluster is consistent; the last
-  `backupKeep` are retained). `pg_dump` isn't shipped with embedded-postgres, so a
-  cold directory copy is used instead.
+  `backupKeep` (≥ 1) are retained). `pg_dump` isn't shipped with embedded-postgres,
+  so a cold directory copy is used instead. A backup is taken only after a session
+  that started successfully, and is written to `<name>.partial` then renamed, so a
+  failed launch or an interrupted copy never pushes good backups out.
+
+### What a backup contains
+
+```
+partengine-backup-<timestamp>/
+  pgdata/         database cluster
+  attachments/    datasheets & images
+  secrets.json    DB password + JWT secrets (the cluster only accepts its own password)
+  manifest.json   app version & date
+```
+
+### Restore (same PC or a new PC)
+
+1. On a new PC: install PartEngine, copy the backup folder somewhere (e.g. the NAS),
+   and in **Impostazioni → Cartella backup** choose the folder that contains it.
+2. In **Backup recenti** press **Ripristina** on the backup and confirm.
+3. PartEngine restarts and, before the database starts, replaces database,
+   attachments and secrets with the backup's. The previous data is kept in
+   `pgdata.before-restore` / `attachments.before-restore` (and
+   `secrets.json.before-restore`) in case you need to go back.
+
+Backups made by older versions contain only the database (shown as "solo database"):
+they restore on the same PC, but attachments are not included.
 
 Settings persist to `%APPDATA%/PartEngine/config.json` and apply on restart.
 Consumer NAS note: WD My Cloud **Home** can't run PostgreSQL/Docker, so use it as

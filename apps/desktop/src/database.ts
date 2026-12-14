@@ -1,8 +1,10 @@
+import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Client } from 'pg';
 import type { DesktopConfig } from './config';
 import { log } from './log';
+import { assertPortFree } from './ports';
 
 // embedded-postgres is ESM-only; imported dynamically (await import) inside
 // start() since this is a CommonJS module. Held loosely-typed (thin wrapper).
@@ -30,6 +32,7 @@ export class DatabaseManager {
   async start(): Promise<void> {
     const firstRun = !fs.existsSync(path.join(this.cfg.dataDir, 'PG_VERSION'));
     fs.mkdirSync(this.cfg.dataDir, { recursive: true });
+    await assertPortFree(this.cfg.pgPort, 'database');
 
     const { default: EmbeddedPostgresCtor } = (await import('embedded-postgres')) as {
       default: new (opts: Record<string, unknown>) => EmbeddedPostgresInstance;
@@ -45,21 +48,60 @@ export class DatabaseManager {
       // ("no equivalent in encoding WIN1252"). --no-locale uses the C locale,
       // which is compatible with UTF-8. Applies to FIRST init only.
       initdbFlags: ['--encoding=UTF8', '--no-locale'],
+      // Route Postgres' own output into the app log: in the packaged GUI app
+      // console output is lost, and it's the only place startup failures
+      // (bad data dir, lock file, port…) are explained.
+      onLog: (m: unknown) => {
+        const line = String(m ?? '').trim();
+        if (line) log(`[pg] ${line}`);
+      },
+      onError: (e: unknown) => log(`[pg] ${e instanceof Error ? e.message : String(e ?? '')}`, 'error'),
     });
 
-    if (firstRun) {
-      this.onProgress('Inizializzazione database (prima esecuzione)…');
-      await this.pg.initialise();
+    try {
+      if (firstRun) {
+        this.onProgress('Inizializzazione database (prima esecuzione)…');
+        await this.pg.initialise();
+      }
+      this.onProgress('Avvio del database PostgreSQL…');
+      await this.pg.start();
+    } catch (err) {
+      // embedded-postgres rejects with no reason; point the user at the log.
+      throw new Error(
+        `Il database non si è avviato${err instanceof Error && err.message ? `: ${err.message}` : ''}. ` +
+          'Dettagli nel file di log (righe [pg]).',
+      );
     }
-    this.onProgress('Avvio del database PostgreSQL…');
-    await this.pg.start();
+    this.started = true;
 
-    if (firstRun) {
-      this.onProgress('Creazione del database…');
-      await this.pg.createDatabase(this.cfg.pgDatabase);
-    }
-
+    // Checked on EVERY launch (not only the first): if a previous first run was
+    // interrupted between initdb and CREATE DATABASE, this repairs it.
+    await this.ensureDatabase();
     await this.applyMigrations();
+  }
+
+  private started = false;
+
+  private async ensureDatabase(): Promise<void> {
+    const client = new Client({
+      host: '127.0.0.1',
+      port: this.cfg.pgPort,
+      user: this.cfg.pgUser,
+      password: this.cfg.pgPassword,
+      database: 'postgres',
+    });
+    await client.connect();
+    try {
+      const { rowCount } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [
+        this.cfg.pgDatabase,
+      ]);
+      if (!rowCount) {
+        this.onProgress('Creazione del database…');
+        await client.query(`CREATE DATABASE "${this.cfg.pgDatabase.replace(/"/g, '')}"`);
+      }
+    } finally {
+      await client.end();
+    }
   }
 
   /**
@@ -105,8 +147,18 @@ export class DatabaseManager {
       for (const name of pending) {
         log(`Applying migration ${name}…`);
         const sql = fs.readFileSync(path.join(migrationsDir, name, 'migration.sql'), 'utf8');
-        await client.query(sql); // simple-query protocol runs multiple statements
-        await client.query('INSERT INTO "_pe_migrations"(name) VALUES ($1)', [name]);
+        // The migration AND its bookkeeping row commit together: a crash or kill
+        // mid-way rolls both back, so the next launch simply re-applies it
+        // (instead of finding half the objects and failing with "already exists").
+        await client.query('BEGIN');
+        try {
+          await client.query(sql); // simple-query protocol runs multiple statements
+          await client.query('INSERT INTO "_pe_migrations"(name) VALUES ($1)', [name]);
+          await client.query('COMMIT');
+        } catch (err) {
+          await client.query('ROLLBACK').catch(() => undefined);
+          throw new Error(`Migrazione ${name} non applicata: ${(err as Error).message}`);
+        }
       }
       log(`Applied ${pending.length} migration(s).`);
     } finally {
@@ -114,14 +166,40 @@ export class DatabaseManager {
     }
   }
 
+  /**
+   * Stop Postgres cleanly. embedded-postgres' own stop() hard-kills the server
+   * on Windows (taskkill /f), so every quit was a crash: crash recovery on the
+   * next start, a stale postmaster.pid and only crash-consistent backups. We use
+   * `pg_ctl stop -m fast` (clean checkpoint + shutdown) and fall back to the
+   * library stop only if that fails. Throws if the server could not be stopped,
+   * so the caller skips the cold backup of a possibly-running cluster.
+   */
   async stop(): Promise<void> {
-    if (!this.pg) return;
+    if (!this.pg || !this.started) return;
+    log('Stopping PostgreSQL…');
     try {
-      log('Stopping PostgreSQL…');
-      await this.pg.stop();
+      await this.pgCtlStop();
+      this.started = false;
+      log('PostgreSQL stopped.');
+      return;
     } catch (err) {
-      // Never let shutdown cleanup crash the app.
-      log(`PostgreSQL stop error (ignored): ${(err as Error).message}`, 'warn');
+      log(`pg_ctl stop failed (${(err as Error).message}); falling back`, 'warn');
     }
+    await this.pg.stop();
+    this.started = false;
+  }
+
+  private async pgCtlStop(): Promise<void> {
+    const platform = process.platform === 'win32' ? 'windows' : process.platform;
+    const pkg = `@embedded-postgres/${platform}-${process.arch}`;
+    const { pg_ctl } = (await import(pkg)) as { pg_ctl: string };
+    await new Promise<void>((resolve, reject) => {
+      execFile(
+        pg_ctl,
+        ['stop', '-D', this.cfg.dataDir, '-m', 'fast', '-w', '-t', '60'],
+        { windowsHide: true },
+        (err, _stdout, stderr) => (err ? reject(new Error(stderr?.trim() || err.message)) : resolve()),
+      );
+    });
   }
 }
