@@ -193,7 +193,7 @@ CREATE TABLE "ComponentParameterValue" (
     "componentId" TEXT NOT NULL,
     "fieldId" TEXT NOT NULL,
     "fieldKey" TEXT NOT NULL,
-    "numeric" DECIMAL(40,12),
+    "numeric" DECIMAL(40,24),
     "text" TEXT,
     "boolean" BOOLEAN,
 
@@ -252,6 +252,7 @@ CREATE TABLE "PurchaseOrder" (
     "orderedAt" TIMESTAMP(3),
     "expectedAt" TIMESTAMP(3),
     "receivedAt" TIMESTAMP(3),
+    "receivingLocationId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -393,6 +394,7 @@ CREATE TABLE "Notification" (
     "entityId" TEXT NOT NULL,
     "message" TEXT NOT NULL,
     "isRead" BOOLEAN NOT NULL DEFAULT false,
+    "resolvedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
@@ -489,6 +491,9 @@ CREATE INDEX "PurchaseOrder_supplierId_status_idx" ON "PurchaseOrder"("supplierI
 CREATE INDEX "PurchaseOrderLine_orderId_idx" ON "PurchaseOrderLine"("orderId");
 
 -- CreateIndex
+CREATE INDEX "PurchaseOrderLine_componentId_idx" ON "PurchaseOrderLine"("componentId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Warehouse_code_key" ON "Warehouse"("code");
 
 -- CreateIndex
@@ -542,6 +547,9 @@ CREATE INDEX "Notification_kind_isRead_idx" ON "Notification"("kind", "isRead");
 -- CreateIndex
 CREATE INDEX "Notification_createdAt_idx" ON "Notification"("createdAt");
 
+-- CreateIndex
+CREATE INDEX "Notification_entityId_kind_idx" ON "Notification"("entityId", "kind");
+
 -- AddForeignKey
 ALTER TABLE "RefreshToken" ADD CONSTRAINT "RefreshToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -592,6 +600,9 @@ ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_supplierId_fkey" FOREI
 
 -- AddForeignKey
 ALTER TABLE "PurchaseOrderLine" ADD CONSTRAINT "PurchaseOrderLine_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "PurchaseOrder"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PurchaseOrderLine" ADD CONSTRAINT "PurchaseOrderLine_componentId_fkey" FOREIGN KEY ("componentId") REFERENCES "Component"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Location" ADD CONSTRAINT "Location_warehouseId_fkey" FOREIGN KEY ("warehouseId") REFERENCES "Warehouse"("id") ON DELETE CASCADE ON UPDATE CASCADE;

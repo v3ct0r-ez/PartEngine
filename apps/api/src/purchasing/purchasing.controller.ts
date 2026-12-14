@@ -86,6 +86,12 @@ export class PurchasingController {
     return this.orders.submit(id, dto);
   }
 
+  @Roles('PURCHASING', 'WAREHOUSE_MANAGER')
+  @Post('purchase-orders/:id/cancel')
+  cancelOrder(@Param('id') id: string) {
+    return this.orders.cancel(id);
+  }
+
   @Roles('PURCHASING', 'WAREHOUSE_MANAGER', 'TECHNICIAN')
   @Post('purchase-orders/:id/receive')
   async receiveOrder(

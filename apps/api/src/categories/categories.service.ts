@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { projectParameters, type FieldTemplate } from '@partengine/core';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
@@ -23,7 +24,11 @@ export class CategoriesService {
       // Complexity order (passive → semiconductors → ICs → …) lives in
       // sortOrder, seeded from the taxonomy declaration; name breaks ties.
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include: { fields: { orderBy: { sortOrder: 'asc' } }, _count: { select: { components: true } } },
+      include: {
+        fields: { orderBy: { sortOrder: 'asc' } },
+        // Only live parts count (soft-deleted ones are kept for history only).
+        _count: { select: { components: { where: { deletedAt: null } } } },
+      },
     });
   }
 
@@ -62,8 +67,15 @@ export class CategoriesService {
   async remove(id: string) {
     const count = await this.prisma.component.count({ where: { categoryId: id, deletedAt: null } });
     if (count > 0) {
+      throw new BadRequestException(`Impossibile eliminare: ${count} componente/i usano questa categoria`);
+    }
+    // Soft-deleted parts still reference the category (they're kept for the
+    // movement history), so the row can't be removed — say so clearly instead
+    // of failing on the foreign key.
+    const archived = await this.prisma.component.count({ where: { categoryId: id, deletedAt: { not: null } } });
+    if (archived > 0) {
       throw new BadRequestException(
-        `Cannot delete: ${count} component(s) still use this category`,
+        `Impossibile eliminare: la categoria contiene ${archived} componente/i eliminati conservati nello storico`,
       );
     }
     await this.prisma.category.delete({ where: { id } });
@@ -97,7 +109,7 @@ export class CategoriesService {
   async updateField(fieldId: string, dto: UpdateFieldDto) {
     const field = await this.prisma.categoryField.findUnique({ where: { id: fieldId } });
     if (!field) throw new NotFoundException('Field not found');
-    return this.prisma.categoryField.update({
+    const updated = await this.prisma.categoryField.update({
       where: { id: fieldId },
       data: {
         label: dto.label,
@@ -112,14 +124,61 @@ export class CategoriesService {
         sortOrder: dto.sortOrder,
       },
     });
+    // Type/unit drive how values are projected (e.g. "10k" → 10000 Ω): rebuild
+    // the indexed projection so range filters and unit-aware sorting stay right.
+    if ((dto.type !== undefined && dto.type !== field.type) || (dto.unit !== undefined && dto.unit !== field.unit)) {
+      await this.reprojectField(updated);
+    }
+    return updated;
+  }
+
+  /** Recompute one field's ComponentParameterValue rows for its category. */
+  private async reprojectField(field: {
+    id: string;
+    categoryId: string;
+    key: string;
+    label: string;
+    type: string;
+    unit: string | null;
+  }) {
+    const template: FieldTemplate = {
+      key: field.key,
+      label: field.label,
+      type: field.type as FieldTemplate['type'],
+      unit: field.unit ?? undefined,
+    };
+    const components = await this.prisma.component.findMany({
+      where: { categoryId: field.categoryId, deletedAt: null },
+      select: { id: true, parameters: true },
+    });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.componentParameterValue.deleteMany({ where: { fieldId: field.id } });
+      const rows = components.flatMap((c) =>
+        projectParameters([template], (c.parameters as Record<string, unknown>) ?? {}).map((p) => ({
+          componentId: c.id,
+          fieldId: field.id,
+          fieldKey: p.fieldKey,
+          numeric: p.numeric ?? undefined,
+          text: p.text ?? undefined,
+          boolean: p.boolean ?? undefined,
+        })),
+      );
+      if (rows.length) await tx.componentParameterValue.createMany({ data: rows });
+    });
   }
 
   async removeField(fieldId: string) {
     const field = await this.prisma.categoryField.findUnique({ where: { id: fieldId } });
     if (!field) throw new NotFoundException('Field not found');
-    // Drop any indexed projection rows for this field, then the field itself.
-    await this.prisma.componentParameterValue.deleteMany({ where: { fieldId } });
-    await this.prisma.categoryField.delete({ where: { id: fieldId } });
+    // Drop the indexed projection rows, the stored values (so they don't linger
+    // in the parameters JSON) and the field itself — atomically.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.componentParameterValue.deleteMany({ where: { fieldId } });
+      await tx.$executeRaw`
+        UPDATE "Component" SET parameters = parameters - ${field.key}
+        WHERE "categoryId" = ${field.categoryId}`;
+      await tx.categoryField.delete({ where: { id: fieldId } });
+    });
     return { id: fieldId, deleted: true };
   }
 

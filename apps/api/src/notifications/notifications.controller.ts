@@ -11,8 +11,12 @@ export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @Get()
-  list(@Query('unread') unread?: string, @Query('kind') kind?: NotificationKind) {
-    return this.notifications.list({ unreadOnly: unread === 'true', kind });
+  list(
+    @Query('unread') unread?: string,
+    @Query('kind') kind?: NotificationKind,
+    @Query('resolved') resolved?: string,
+  ) {
+    return this.notifications.list({ unreadOnly: unread === 'true', kind, includeResolved: resolved === 'true' });
   }
 
   @Roles('SUPER_ADMIN', 'WAREHOUSE_MANAGER')

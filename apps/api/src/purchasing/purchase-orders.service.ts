@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,7 +17,12 @@ export class PurchaseOrdersService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  create(dto: CreatePurchaseOrderDto) {
+  async create(dto: CreatePurchaseOrderDto) {
+    if (dto.lines.length === 0) throw new BadRequestException("L'ordine non ha righe");
+    const ids = [...new Set(dto.lines.map((l) => l.componentId))];
+    const active = await this.prisma.component.count({ where: { id: { in: ids }, deletedAt: null } });
+    if (active !== ids.length) throw new BadRequestException("Uno o più componenti non esistono o sono eliminati");
+
     return this.prisma.purchaseOrder.create({
       data: {
         code: dto.code,
@@ -38,6 +44,7 @@ export class PurchaseOrdersService {
   findAll() {
     return this.prisma.purchaseOrder.findMany({
       orderBy: { createdAt: 'desc' },
+      take: 500,
       include: { supplier: { select: { name: true } }, _count: { select: { lines: true } } },
     });
   }
@@ -45,137 +52,165 @@ export class PurchaseOrdersService {
   async findOne(id: string) {
     const po = await this.prisma.purchaseOrder.findUnique({
       where: { id },
-      include: { lines: true, supplier: true },
+      include: {
+        supplier: true,
+        lines: { include: { component: { select: { id: true, internalCode: true, name: true } } } },
+      },
     });
-    if (!po) return null;
-    // PurchaseOrderLine has no Prisma relation to Component — enrich names here.
-    const ids = po.lines.map((l) => l.componentId).filter((x): x is string => !!x);
-    const comps = await this.prisma.component.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, internalCode: true, name: true },
-    });
-    const byId = new Map(comps.map((c) => [c.id, c]));
-    return {
-      ...po,
-      lines: po.lines.map((l) => ({ ...l, component: l.componentId ? byId.get(l.componentId) ?? null : null })),
-    };
+    return po ?? null;
   }
 
   /** Mark a draft as ordered and record the expected incoming stock (onOrder). */
   async submit(id: string, dto: SubmitOrderDto) {
     const po = await this.prisma.purchaseOrder.findUnique({ where: { id }, include: { lines: true } });
-    if (!po) throw new NotFoundException('Order not found');
-    if (po.status !== 'DRAFT') throw new BadRequestException('Only DRAFT orders can be submitted');
+    if (!po) throw new NotFoundException('Ordine non trovato');
+    if (po.status !== 'DRAFT') throw new BadRequestException('Solo gli ordini in bozza possono essere inviati');
 
     await this.prisma.$transaction(async (tx) => {
+      // Status guard inside the transaction: a double submit books onOrder once.
+      const moved = await tx.purchaseOrder.updateMany({
+        where: { id, status: 'DRAFT' },
+        data: { status: 'ORDERED', orderedAt: new Date(), receivingLocationId: dto.receivingLocationId },
+      });
+      if (moved.count === 0) throw new BadRequestException("L'ordine è già stato inviato");
       for (const line of po.lines) {
         await tx.stockLevel.upsert({
           where: {
-            componentId_locationId: {
-              componentId: line.componentId!,
-              locationId: dto.receivingLocationId,
-            },
+            componentId_locationId: { componentId: line.componentId, locationId: dto.receivingLocationId },
           },
-          create: {
-            componentId: line.componentId!,
-            locationId: dto.receivingLocationId,
-            onOrder: line.quantity,
-          },
+          create: { componentId: line.componentId, locationId: dto.receivingLocationId, onOrder: line.quantity },
           update: { onOrder: { increment: line.quantity } },
         });
       }
-      await tx.purchaseOrder.update({
-        where: { id },
-        data: { status: 'ORDERED', orderedAt: new Date() },
-      });
     });
 
     return this.findOne(id);
   }
 
   /**
-   * Receive (fully or partially) into a location. Each received line creates an
-   * INBOUND stock movement via the Sprint-4 transactional InventoryService
-   * (immutable ledger, correct stock), decrements onOrder, updates the line and
-   * the component's last/average price, then recomputes the order status and
-   * re-evaluates stock alerts for the affected components.
+   * Receive (fully or partially) into a location — atomically. Every received
+   * line is booked in ONE transaction: line counter (guarded so it can never
+   * exceed the ordered quantity, even with a double click or the same line twice
+   * in one request), INBOUND movement, onOrder release, pricing and order status.
+   * If anything fails nothing is booked, so a retry is always safe.
    */
   async receive(id: string, dto: ReceiveOrderDto, userId?: string) {
+    if (dto.lines.length === 0) throw new BadRequestException('Nessuna riga da ricevere');
     const po = await this.prisma.purchaseOrder.findUnique({ where: { id }, include: { lines: true } });
-    if (!po) throw new NotFoundException('Order not found');
+    if (!po) throw new NotFoundException('Ordine non trovato');
+    if (po.status === 'DRAFT') throw new BadRequestException("Invia l'ordine prima di ricevere la merce");
     if (po.status === 'RECEIVED' || po.status === 'CANCELLED') {
-      throw new BadRequestException(`Order is ${po.status}`);
+      throw new BadRequestException(po.status === 'RECEIVED' ? 'Ordine già ricevuto' : 'Ordine annullato');
     }
-
+    // onOrder was booked at the submit location; release it there even if the
+    // goods are put away somewhere else.
+    const onOrderLocation = po.receivingLocationId ?? dto.locationId;
     const affected = new Set<string>();
 
-    for (const recv of dto.lines) {
-      const line = po.lines.find((l) => l.id === recv.lineId);
-      if (!line || !line.componentId) throw new BadRequestException(`Unknown line ${recv.lineId}`);
-      const outstanding = Number(line.quantity) - Number(line.received);
-      if (recv.quantity <= 0 || recv.quantity > outstanding) {
-        throw new BadRequestException(
-          `Invalid received quantity for line ${recv.lineId} (outstanding ${outstanding})`,
+    await this.prisma.$transaction(async (tx) => {
+      for (const recv of dto.lines) {
+        const line = po.lines.find((l) => l.id === recv.lineId);
+        if (!line) throw new BadRequestException(`Riga sconosciuta ${recv.lineId}`);
+
+        // Guarded increment: only applies while received + qty <= ordered.
+        const ok = await tx.$executeRaw`
+          UPDATE "PurchaseOrderLine" SET received = received + ${recv.quantity}
+          WHERE id = ${line.id} AND "orderId" = ${id} AND received + ${recv.quantity} <= quantity`;
+        if (ok === 0) {
+          const fresh = await tx.purchaseOrderLine.findUnique({ where: { id: line.id } });
+          const outstanding = fresh ? Number(fresh.quantity) - Number(fresh.received) : 0;
+          throw new BadRequestException(
+            `Quantità non valida per la riga (da ricevere: ${outstanding}, indicata: ${recv.quantity})`,
+          );
+        }
+
+        await this.inventory.applyMovement(
+          tx,
+          {
+            type: 'INBOUND',
+            componentId: line.componentId,
+            quantity: recv.quantity,
+            toLocationId: dto.locationId,
+            unitPrice: line.unitPrice ? Number(line.unitPrice) : undefined,
+            reference: po.code,
+          },
+          userId,
         );
+
+        await tx.$executeRaw`
+          UPDATE "StockLevel" SET "onOrder" = GREATEST("onOrder" - ${recv.quantity}, 0)
+          WHERE "componentId" = ${line.componentId} AND "locationId" = ${onOrderLocation}`;
+
+        if (line.unitPrice) await this.updatePricing(tx, line.componentId, Number(line.unitPrice), recv.quantity);
+        affected.add(line.componentId);
       }
+      await this.recomputeStatus(tx, id);
+    });
 
-      // Stock in via the transactional movement service (immutable ledger).
-      await this.inventory.createMovement(
-        {
-          type: 'INBOUND',
-          componentId: line.componentId,
-          quantity: recv.quantity,
-          toLocationId: dto.locationId,
-          unitPrice: line.unitPrice ? Number(line.unitPrice) : undefined,
-          reference: po.code,
-        },
-        userId,
-      );
+    for (const componentId of affected) {
+      await this.notifications.evaluateComponent(componentId).catch(() => undefined);
+    }
+    await this.notifications.evaluateLateOrders().catch(() => undefined);
+    return this.findOne(id);
+  }
 
-      // Consume the matching onOrder at the receiving location (never below 0).
-      await this.prisma.$executeRaw`
-        UPDATE "StockLevel" SET "onOrder" = GREATEST("onOrder" - ${recv.quantity}, 0)
-        WHERE "componentId" = ${line.componentId} AND "locationId" = ${dto.locationId}`;
-
-      await this.prisma.purchaseOrderLine.update({
-        where: { id: line.id },
-        data: { received: { increment: recv.quantity } },
-      });
-
-      if (line.unitPrice) await this.updatePricing(line.componentId, Number(line.unitPrice), recv.quantity);
-      affected.add(line.componentId);
+  /**
+   * Cancel an order. For a submitted order, the still-outstanding quantities are
+   * released from onOrder (what was already received stays in stock).
+   */
+  async cancel(id: string) {
+    const po = await this.prisma.purchaseOrder.findUnique({ where: { id }, include: { lines: true } });
+    if (!po) throw new NotFoundException('Ordine non trovato');
+    if (po.status === 'RECEIVED' || po.status === 'CANCELLED') {
+      throw new BadRequestException(po.status === 'RECEIVED' ? 'Ordine già ricevuto' : 'Ordine già annullato');
     }
 
-    await this.recomputeStatus(id);
-    for (const componentId of affected) await this.notifications.evaluateComponent(componentId);
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.purchaseOrder.updateMany({
+        where: { id, status: { in: ['DRAFT', 'ORDERED', 'PARTIAL'] } },
+        data: { status: 'CANCELLED' },
+      });
+      if (moved.count === 0) throw new BadRequestException("L'ordine non può essere annullato");
+      if (po.status !== 'DRAFT' && po.receivingLocationId) {
+        for (const line of po.lines) {
+          const outstanding = Math.max(Number(line.quantity) - Number(line.received), 0);
+          if (outstanding === 0) continue;
+          await tx.$executeRaw`
+            UPDATE "StockLevel" SET "onOrder" = GREATEST("onOrder" - ${outstanding}, 0)
+            WHERE "componentId" = ${line.componentId} AND "locationId" = ${po.receivingLocationId}`;
+        }
+      }
+    });
 
+    await this.notifications.evaluateLateOrders().catch(() => undefined);
     return this.findOne(id);
   }
 
   /** lastPrice = received price; avgPrice = quantity-weighted moving average. */
-  private async updatePricing(componentId: string, price: number, qty: number) {
-    const component = await this.prisma.component.findUnique({
+  private async updatePricing(tx: Prisma.TransactionClient, componentId: string, price: number, qty: number) {
+    const component = await tx.component.findUnique({
       where: { id: componentId },
       include: { stockLevels: true },
     });
     if (!component) return;
+    // stockLevels already include this receipt (same transaction).
     const onHand = component.stockLevels.reduce((s, l) => s + Number(l.quantity), 0);
     const prevQty = Math.max(onHand - qty, 0);
     const prevAvg = component.avgPrice ? Number(component.avgPrice) : price;
     const newAvg = prevQty + qty > 0 ? (prevAvg * prevQty + price * qty) / (prevQty + qty) : price;
-    await this.prisma.component.update({
+    await tx.component.update({
       where: { id: componentId },
       data: { lastPrice: price, avgPrice: newAvg },
     });
   }
 
-  private async recomputeStatus(id: string) {
-    const po = await this.prisma.purchaseOrder.findUnique({ where: { id }, include: { lines: true } });
+  private async recomputeStatus(tx: Prisma.TransactionClient, id: string) {
+    const po = await tx.purchaseOrder.findUnique({ where: { id }, include: { lines: true } });
     if (!po) return;
     const fully = po.lines.every((l) => Number(l.received) >= Number(l.quantity));
     const any = po.lines.some((l) => Number(l.received) > 0);
     const status = fully ? 'RECEIVED' : any ? 'PARTIAL' : po.status;
-    await this.prisma.purchaseOrder.update({
+    await tx.purchaseOrder.update({
       where: { id },
       data: { status, receivedAt: fully ? new Date() : po.receivedAt },
     });

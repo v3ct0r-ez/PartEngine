@@ -72,7 +72,10 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
   function refresh() {
     qc.invalidateQueries({ queryKey: ['stock', componentId] });
     qc.invalidateQueries({ queryKey: ['movements', componentId] });
-    qc.invalidateQueries({ queryKey: ['dashboard'] });
+    // Quantities/alerts shown elsewhere (list "Q.tà", BOM availability, bell…).
+    for (const key of ['dashboard', 'components', 'recent-movements', 'notifications', 'bom']) {
+      qc.invalidateQueries({ queryKey: [key] });
+    }
   }
 
   const move = useMutation({

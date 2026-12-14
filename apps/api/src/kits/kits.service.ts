@@ -1,10 +1,15 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { assertActiveComponent, decrementAvailableOrThrow } from '../inventory/stock-ops';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { BuildKitDto, CreateKitDto } from './kits.dto';
 
 @Injectable()
 export class KitsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   create(dto: CreateKitDto) {
     return this.prisma.kit.create({
@@ -44,19 +49,13 @@ export class KitsService {
     if (!kit) throw new NotFoundException('Kit not found');
     if (kit.lines.length === 0) throw new BadRequestException('Kit has no components');
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       for (const line of kit.lines) {
         const need = Number(line.quantity) * dto.quantity;
-        const res = await tx.stockLevel.updateMany({
-          where: { componentId: line.componentId, locationId: dto.locationId, quantity: { gte: need } },
-          data: { quantity: { decrement: need } },
-        });
-        if (res.count === 0) {
-          // Throwing rolls back every decrement done so far in this transaction.
-          throw new ConflictException(
-            `Insufficient stock to build: component ${line.componentId} needs ${need}`,
-          );
-        }
+        await assertActiveComponent(tx, line.componentId);
+        // Guarded on *available* stock (reserved parts can't be consumed);
+        // throwing rolls back every decrement done so far in this transaction.
+        await decrementAvailableOrThrow(tx, line.componentId, dto.locationId, need);
         await tx.stockMovement.create({
           data: {
             type: 'OUTBOUND',
@@ -71,5 +70,9 @@ export class KitsService {
       }
       return { kitId, built: dto.quantity, lines: kit.lines.length };
     });
+    for (const line of kit.lines) {
+      await this.notifications.evaluateComponent(line.componentId).catch(() => undefined);
+    }
+    return result;
   }
 }

@@ -26,6 +26,16 @@ describe('evaluateComponentAlerts', () => {
       evaluateComponentAlerts({ available: 50, minQty: 10, hasDatasheet: true, hasLocation: false }),
     ).toEqual(['NO_LOCATION']);
   });
+  it('raises no stock alert for unmonitored parts (no minimum set)', () => {
+    expect(
+      evaluateComponentAlerts({ available: 0, minQty: 0, hasDatasheet: true, hasLocation: true }),
+    ).toEqual([]);
+  });
+  it('an unplaced part gets NO_LOCATION, not also a stock alert', () => {
+    expect(
+      evaluateComponentAlerts({ available: 0, minQty: 10, hasDatasheet: true, hasLocation: false }),
+    ).toEqual(['NO_LOCATION']);
+  });
   it('returns nothing when healthy, documented and placed', () => {
     expect(
       evaluateComponentAlerts({ available: 50, minQty: 10, hasDatasheet: true, hasLocation: true }),

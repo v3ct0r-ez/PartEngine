@@ -1,11 +1,11 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsNumber, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsNumber, IsOptional, IsPositive, IsString, Min, ValidateNested } from 'class-validator';
 
 export class BomLineDto {
   @IsOptional() @IsString() componentId?: string;
   @IsOptional() @IsString() rawMpn?: string;
   @IsOptional() @IsString() reference?: string;
-  @Type(() => Number) @IsNumber() quantity: number;
+  @Type(() => Number) @IsNumber() @IsPositive() quantity: number;
 }
 
 export class CreateBomDto {

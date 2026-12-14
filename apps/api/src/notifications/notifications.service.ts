@@ -18,16 +18,39 @@ const COMPONENT_KINDS: NotificationKind[] = [
   'NO_LOCATION',
 ];
 
+const BATCH = 200;
+
+type ComponentForAlerts = {
+  id: string;
+  name: string;
+  minQty: unknown;
+  datasheetUrl: string | null;
+  stockLevels: { quantity: unknown; reserved: unknown; onOrder: unknown }[];
+  _count: { attachments: number };
+};
+
+const ALERT_SELECT = {
+  id: true,
+  name: true,
+  minQty: true,
+  datasheetUrl: true,
+  stockLevels: { select: { quantity: true, reserved: true, onOrder: true } },
+  _count: { select: { attachments: { where: { kind: 'DATASHEET' as const } } } },
+};
+
 /**
  * Alert engine. Evaluation rules live in @partengine/core; this service decides
  * *what to scan* and persists/clears Notification rows.
  *
- * Two trigger paths:
- *  - event-driven: evaluateComponent(id) is called right after stock changes
- *    (e.g. PO receiving) so alerts react immediately ("crossing min qty raises
- *    a notification").
- *  - periodic: a background sweep (re-evaluates low-min components + late orders).
- *    In production this is a BullMQ/Redis job; here it's a bounded interval.
+ * Lifecycle: `resolvedAt` marks that the condition no longer holds; `isRead`
+ * only records that someone acknowledged it. De-duplication is on *unresolved*
+ * alerts, so acknowledging an alert never makes it reappear while the condition
+ * persists, and it is closed automatically once the condition clears.
+ *
+ * Triggers:
+ *  - event-driven: evaluateComponent(id) right after stock movements, reserve/
+ *    release, kit builds and PO receiving;
+ *  - periodic sweep over ALL components (batched) + late purchase orders.
  */
 @Injectable()
 export class NotificationsService implements OnModuleInit, OnModuleDestroy {
@@ -51,84 +74,161 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  /** Re-evaluate a single component and reconcile its stock/datasheet alerts. */
+  /** Re-evaluate a single component (resolves everything if it was deleted). */
   async evaluateComponent(componentId: string) {
-    const component = await this.prisma.component.findUnique({
-      where: { id: componentId },
-      include: { stockLevels: true, attachments: { where: { kind: 'DATASHEET' } } },
+    const component = await this.prisma.component.findFirst({
+      where: { id: componentId, deletedAt: null },
+      select: ALERT_SELECT,
     });
-    if (!component || component.deletedAt) return;
-
-    const levels = component.stockLevels.map((l) => ({
-      quantity: Number(l.quantity),
-      reserved: Number(l.reserved),
-      onOrder: Number(l.onOrder),
-    }));
-    const { available } = summarizeStock(levels);
-    const minQty = Number(component.minQty);
-    const hasDatasheet = component.attachments.length > 0 || !!component.datasheetUrl;
-    // A component "has a location" once it's placed in at least one (a StockLevel
-    // row exists) — otherwise it's a ghost part with no physical home.
-    const hasLocation = component.stockLevels.length > 0;
-
-    const active = evaluateComponentAlerts({ available, minQty, hasDatasheet, hasLocation });
-
-    // Raise newly-active alerts (deduped against existing unread ones)…
-    for (const kind of active) {
-      await this.createIfAbsent(
-        kind,
-        'Component',
-        component.id,
-        stockAlertMessage(kind, component.name, available, minQty),
-      );
+    if (!component) {
+      await this.resolveEntity(componentId);
+      return;
     }
-    // …and auto-resolve component alerts that no longer apply (stock recovered,
-    // datasheet added, or the part was finally placed in a location).
-    const stale = COMPONENT_KINDS.filter((k) => !active.includes(k));
+    await this.reconcile([component]);
+  }
+
+  /** Close every open alert for an entity (e.g. the component was deleted). */
+  async resolveEntity(entityId: string) {
+    await this.prisma.notification.updateMany({
+      where: { entityId, resolvedAt: null },
+      data: { resolvedAt: new Date(), isRead: true },
+    });
+  }
+
+  /** Compute active alerts for a batch of components and sync them in bulk. */
+  private async reconcile(components: ComponentForAlerts[]) {
+    if (components.length === 0) return;
+    const ids = components.map((c) => c.id);
+    const open = await this.prisma.notification.findMany({
+      where: { entityId: { in: ids }, kind: { in: COMPONENT_KINDS }, resolvedAt: null },
+      select: { id: true, entityId: true, kind: true },
+    });
+    const openKey = new Set(open.map((n) => `${n.entityId}:${n.kind}`));
+
+    const toCreate: { kind: NotificationKind; entity: string; entityId: string; message: string }[] = [];
+    const activeKey = new Set<string>();
+    for (const c of components) {
+      const { available } = summarizeStock(
+        c.stockLevels.map((l) => ({
+          quantity: Number(l.quantity),
+          reserved: Number(l.reserved),
+          onOrder: Number(l.onOrder),
+        })),
+      );
+      const minQty = Number(c.minQty);
+      const active = evaluateComponentAlerts({
+        available,
+        minQty,
+        hasDatasheet: c._count.attachments > 0 || !!c.datasheetUrl,
+        // Placed = has a StockLevel row somewhere; otherwise a ghost part.
+        hasLocation: c.stockLevels.length > 0,
+      });
+      for (const kind of active) {
+        const key = `${c.id}:${kind}`;
+        activeKey.add(key);
+        if (!openKey.has(key)) {
+          toCreate.push({
+            kind,
+            entity: 'Component',
+            entityId: c.id,
+            message: stockAlertMessage(kind, c.name, available, minQty),
+          });
+        }
+      }
+    }
+
+    const stale = open.filter((n) => !activeKey.has(`${n.entityId}:${n.kind}`)).map((n) => n.id);
+    if (toCreate.length) await this.prisma.notification.createMany({ data: toCreate });
     if (stale.length) {
       await this.prisma.notification.updateMany({
-        where: { entityId: component.id, kind: { in: stale }, isRead: false },
-        data: { isRead: true },
+        where: { id: { in: stale } },
+        data: { resolvedAt: new Date(), isRead: true },
       });
     }
   }
 
-  /** Flag open purchase orders whose expected date has passed. */
+  /** Flag open purchase orders past their expected date; close the others. */
   async evaluateLateOrders() {
+    const now = new Date();
     const open = await this.prisma.purchaseOrder.findMany({
       where: { status: { in: ['ORDERED', 'PARTIAL'] }, expectedAt: { not: null } },
       include: { supplier: true },
     });
-    const now = new Date();
-    for (const po of open) {
-      if (isOrderLate(po.status, po.expectedAt, now)) {
-        await this.createIfAbsent(
-          'ORDER_LATE',
-          'PurchaseOrder',
-          po.id,
-          `Ordine ${po.code} (${po.supplier.name}) in ritardo.`,
-        );
-      }
+    const late = open.filter((po) => isOrderLate(po.status, po.expectedAt, now));
+    const lateIds = new Set(late.map((po) => po.id));
+
+    const existing = await this.prisma.notification.findMany({
+      where: { kind: 'ORDER_LATE', resolvedAt: null },
+      select: { id: true, entityId: true },
+    });
+    const existingIds = new Set(existing.map((n) => n.entityId));
+
+    const toCreate = late
+      .filter((po) => !existingIds.has(po.id))
+      .map((po) => ({
+        kind: 'ORDER_LATE' as const,
+        entity: 'PurchaseOrder',
+        entityId: po.id,
+        message: `Ordine ${po.code} (${po.supplier.name}) in ritardo.`,
+      }));
+    if (toCreate.length) await this.prisma.notification.createMany({ data: toCreate });
+
+    // Received, cancelled or rescheduled orders → alert no longer applies.
+    const stale = existing.filter((n) => !lateIds.has(n.entityId)).map((n) => n.id);
+    if (stale.length) {
+      await this.prisma.notification.updateMany({
+        where: { id: { in: stale } },
+        data: { resolvedAt: new Date(), isRead: true },
+      });
     }
   }
 
-  /** Bounded periodic sweep. Production: batch via a queue across all components. */
-  async evaluateAll(limit = 1000) {
-    const candidates = await this.prisma.component.findMany({
-      // Scan components that can carry an alert: a stock threshold to check, or
-      // no location at all (ghost part). Datasheet-only components with minQty 0
-      // and a location are skipped as an optimisation.
-      where: { deletedAt: null, OR: [{ minQty: { gt: 0 } }, { stockLevels: { none: {} } }] },
-      select: { id: true },
-      take: limit,
+  /** Periodic sweep over every live component, in batches, plus late orders. */
+  async evaluateAll() {
+    let cursor: string | undefined;
+    for (;;) {
+      const batch = await this.prisma.component.findMany({
+        where: { deletedAt: null },
+        orderBy: { id: 'asc' },
+        take: BATCH,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: ALERT_SELECT,
+      });
+      if (batch.length === 0) break;
+      await this.reconcile(batch);
+      cursor = batch[batch.length - 1].id;
+      if (batch.length < BATCH) break;
+    }
+
+    // Close leftovers of components deleted since they were raised.
+    const orphaned = await this.prisma.notification.findMany({
+      where: { entity: 'Component', resolvedAt: null },
+      select: { entityId: true },
+      distinct: ['entityId'],
     });
-    for (const c of candidates) await this.evaluateComponent(c.id);
+    if (orphaned.length) {
+      const live = await this.prisma.component.findMany({
+        where: { id: { in: orphaned.map((o) => o.entityId) }, deletedAt: null },
+        select: { id: true },
+      });
+      const liveIds = new Set(live.map((c) => c.id));
+      const dead = orphaned.map((o) => o.entityId).filter((id) => !liveIds.has(id));
+      if (dead.length) {
+        await this.prisma.notification.updateMany({
+          where: { entityId: { in: dead }, resolvedAt: null },
+          data: { resolvedAt: new Date(), isRead: true },
+        });
+      }
+    }
+
     await this.evaluateLateOrders();
   }
 
-  list(params: { unreadOnly?: boolean; kind?: NotificationKind } = {}) {
+  /** Active (unresolved) alerts by default; resolved ones only on request. */
+  list(params: { unreadOnly?: boolean; kind?: NotificationKind; includeResolved?: boolean } = {}) {
     return this.prisma.notification.findMany({
       where: {
+        ...(params.includeResolved ? {} : { resolvedAt: null }),
         ...(params.unreadOnly ? { isRead: false } : {}),
         ...(params.kind ? { kind: params.kind } : {}),
       },
@@ -142,21 +242,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async markAllRead() {
-    await this.prisma.notification.updateMany({ where: { isRead: false }, data: { isRead: true } });
-    return { success: true };
-  }
-
-  private async createIfAbsent(
-    kind: NotificationKind,
-    entity: string,
-    entityId: string,
-    message: string,
-  ) {
-    const existing = await this.prisma.notification.findFirst({
-      where: { kind, entityId, isRead: false },
+    await this.prisma.notification.updateMany({
+      where: { isRead: false, resolvedAt: null },
+      data: { isRead: true },
     });
-    if (!existing) {
-      await this.prisma.notification.create({ data: { kind, entity, entityId, message } });
-    }
+    return { success: true };
   }
 }

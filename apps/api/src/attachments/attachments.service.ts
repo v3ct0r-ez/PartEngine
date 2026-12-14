@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { AttachmentKind } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from './storage.service';
 
@@ -34,6 +35,7 @@ export class AttachmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private kindFor(mimetype: string): AttachmentKind {
@@ -52,7 +54,7 @@ export class AttachmentsService {
     await this.storage.save(storageKey, file.buffer);
 
     const contentType = safeContentType(file.mimetype);
-    return this.prisma.attachment.create({
+    const att = await this.prisma.attachment.create({
       data: {
         componentId,
         kind: this.kindFor(contentType),
@@ -62,6 +64,9 @@ export class AttachmentsService {
         storageKey,
       },
     });
+    // A datasheet may resolve the MISSING_DATASHEET alert.
+    await this.notifications.evaluateComponent(componentId).catch(() => undefined);
+    return att;
   }
 
   list(componentId: string) {
@@ -84,6 +89,7 @@ export class AttachmentsService {
     if (!att) throw new NotFoundException('Attachment not found');
     await this.storage.remove(att.storageKey);
     await this.prisma.attachment.delete({ where: { id } });
+    await this.notifications.evaluateComponent(att.componentId).catch(() => undefined);
     return { id, deleted: true };
   }
 }

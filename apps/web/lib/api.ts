@@ -665,6 +665,9 @@ export function submitPurchaseOrder(id: string, receivingLocationId: string) {
     body: JSON.stringify({ receivingLocationId }),
   });
 }
+export function cancelPurchaseOrder(id: string) {
+  return request<PoDetail>(`/purchase-orders/${id}/cancel`, { method: 'POST' });
+}
 export function receivePurchaseOrder(id: string, locationId: string, lines: { lineId: string; quantity: number }[]) {
   return request<PoDetail>(`/purchase-orders/${id}/receive`, {
     method: 'POST',

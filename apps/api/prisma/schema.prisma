@@ -263,6 +263,7 @@ model Component {
   attachments     Attachment[]
   supplierParts   SupplierPart[]
   bomLines        BomLine[]
+  purchaseOrderLines PurchaseOrderLine[]
   kitLines        KitLine[]
 
   @@index([categoryId])
@@ -282,7 +283,7 @@ model ComponentParameterValue {
   fieldId     String
   field       CategoryField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
   fieldKey    String // denormalized for fast filtering
-  numeric     Decimal?      @db.Decimal(40, 12) // value in base SI unit (Ω, F, H, V, A)
+  numeric     Decimal?      @db.Decimal(40, 24) // value in base SI unit (Ω, F, H, V, A); scale 24 keeps pF/fF exact
   text        String?
   boolean     Boolean?
 
@@ -356,6 +357,8 @@ model PurchaseOrder {
   orderedAt   DateTime?
   expectedAt  DateTime?
   receivedAt  DateTime?
+  /// Location where the expected stock was booked as "on order" at submit time.
+  receivingLocationId String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -369,11 +372,13 @@ model PurchaseOrderLine {
   orderId     String
   order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   componentId String
+  component   Component @relation(fields: [componentId], references: [id], onDelete: Restrict)
   quantity    Decimal  @db.Decimal(18, 4)
   received    Decimal  @default(0) @db.Decimal(18, 4)
   unitPrice   Decimal? @db.Decimal(18, 6)
 
   @@index([orderId])
+  @@index([componentId])
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -556,8 +561,12 @@ model Notification {
   entityId  String
   message   String
   isRead    Boolean          @default(false)
+  /// Set when the underlying condition no longer holds (independent of isRead,
+  /// which only tracks whether someone acknowledged the alert).
+  resolvedAt DateTime?
   createdAt DateTime         @default(now())
 
   @@index([kind, isRead])
   @@index([createdAt])
+  @@index([entityId, kind])
 }

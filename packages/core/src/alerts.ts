@@ -38,8 +38,13 @@ export interface ComponentAlertInput {
 /** All notification kinds that currently apply to a single component. */
 export function evaluateComponentAlerts(input: ComponentAlertInput): NotificationKind[] {
   const kinds: NotificationKind[] = [];
-  const stock = stockAlertKind(input.available, input.minQty);
-  if (stock) kinds.push(stock);
+  // Stock alerts only for monitored parts (a minimum stock is set) that are
+  // actually placed somewhere — an unplaced part gets NO_LOCATION instead of a
+  // redundant "out of stock" on top of it.
+  if (input.minQty > 0 && input.hasLocation) {
+    const stock = stockAlertKind(input.available, input.minQty);
+    if (stock) kinds.push(stock);
+  }
   if (!input.hasDatasheet) kinds.push('MISSING_DATASHEET');
   // "Ghost" component: exists in the catalog but isn't placed anywhere.
   if (!input.hasLocation) kinds.push('NO_LOCATION');

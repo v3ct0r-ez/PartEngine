@@ -34,27 +34,36 @@ export class BomService {
     });
   }
 
-  /** BOM with per-line availability computed from current stock. */
+  /**
+   * BOM with per-line availability computed from current stock. When the same
+   * component appears on several lines, its availability is allocated across
+   * them in order (not counted once per line), so the BOM can't show AVAILABLE
+   * for a total requirement the stock can't cover. Deleted components count as
+   * missing.
+   */
   async findOne(id: string) {
     const bom = await this.prisma.bom.findUnique({
       where: { id },
-      include: { lines: { include: { component: { select: { internalCode: true, name: true } } } } },
+      include: {
+        lines: { include: { component: { select: { internalCode: true, name: true, deletedAt: true } } } },
+      },
     });
     if (!bom) throw new NotFoundException('BOM not found');
 
-    const componentIds = bom.lines.map((l) => l.componentId).filter((x): x is string => !!x);
-    const availability = await this.availableByComponent(componentIds);
+    const liveIds = bom.lines
+      .filter((l) => l.componentId && l.component && !l.component.deletedAt)
+      .map((l) => l.componentId as string);
+    const remaining = await this.availableByComponent(liveIds);
 
     const lines = bom.lines.map((l) => {
       const required = Number(l.quantity);
-      const available = l.componentId ? (availability.get(l.componentId) ?? 0) : 0;
-      return {
-        ...l,
-        required,
-        available,
-        matched: !!l.componentId,
-        status: l.componentId ? lineStatus(required, available) : 'MISSING',
-      };
+      const live = !!l.componentId && !!l.component && !l.component.deletedAt;
+      if (!live) {
+        return { ...l, required, available: 0, matched: false, status: 'MISSING' as const };
+      }
+      const pool = remaining.get(l.componentId!) ?? 0;
+      remaining.set(l.componentId!, Math.max(pool - required, 0));
+      return { ...l, required, available: pool, matched: true, status: lineStatus(required, pool) };
     });
 
     return { ...bom, lines, status: bomOverallStatus(lines.map((l) => l.status)) };
@@ -65,24 +74,25 @@ export class BomService {
     if (!bom) throw new NotFoundException('BOM not found');
 
     const parsed = parseBomCsv(dto.csv);
-    // Match each parsed line to a component by MPN or internal code.
-    const lines = await Promise.all(
-      parsed.map(async (p) => {
-        const component = p.mpn
-          ? await this.prisma.component.findFirst({
-              where: { deletedAt: null, OR: [{ mpn: p.mpn }, { internalCode: p.mpn }] },
-              select: { id: true },
-            })
-          : null;
-        return {
-          bomId: id,
-          componentId: component?.id,
-          rawMpn: p.mpn,
-          reference: p.reference,
-          quantity: p.quantity,
-        };
-      }),
-    );
+    // Match each parsed line to a live component by MPN or internal code — in a
+    // single query for the whole file.
+    const keys = [...new Set(parsed.map((p) => p.mpn).filter((x): x is string => !!x))];
+    const found = keys.length
+      ? await this.prisma.component.findMany({
+          where: { deletedAt: null, OR: [{ mpn: { in: keys } }, { internalCode: { in: keys } }] },
+          select: { id: true, mpn: true, internalCode: true },
+        })
+      : [];
+    const byKey = new Map<string, string>();
+    for (const c of found) byKey.set(c.internalCode, c.id);
+    for (const c of found) if (c.mpn && !byKey.has(c.mpn)) byKey.set(c.mpn, c.id);
+    const lines = parsed.map((p) => ({
+      bomId: id,
+      componentId: p.mpn ? byKey.get(p.mpn) : undefined,
+      rawMpn: p.mpn,
+      reference: p.reference,
+      quantity: p.quantity,
+    }));
 
     await this.prisma.$transaction(async (tx) => {
       if (dto.replace !== false) await tx.bomLine.deleteMany({ where: { bomId: id } });

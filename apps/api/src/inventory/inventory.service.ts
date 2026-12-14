@@ -12,22 +12,38 @@ import {
   type MovementType,
 } from '@partengine/core';
 import { Prisma } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateMovementDto, ReservationDto } from './inventory.dto';
+import { assertActiveComponent, decrementAvailableOrThrow } from './stock-ops';
 
 @Injectable()
 export class InventoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /**
-   * Record a stock movement and update affected StockLevels atomically.
-   *
-   * Oversell is prevented *concurrently*: decrements run as guarded
-   * `updateMany`/raw updates that only apply when enough stock exists, so two
-   * simultaneous OUTBOUNDs can never drive a location negative. The
-   * StockMovement row is the immutable ledger.
+   * Record a stock movement and update affected StockLevels atomically, then
+   * re-evaluate the component's alerts so they react immediately.
    */
   async createMovement(dto: CreateMovementDto, userId?: string) {
+    const movement = await this.prisma.$transaction((tx) => this.applyMovement(tx, dto, userId));
+    await this.reevaluate(dto.componentId);
+    return movement;
+  }
+
+  /**
+   * Apply a movement inside a caller-provided transaction (lets other flows —
+   * e.g. purchase-order receiving — compose it with their own writes so the
+   * whole operation commits or rolls back as one).
+   *
+   * Withdrawals use a guarded decrement on *available* stock (quantity minus
+   * reserved), so reserved parts can't be taken and concurrent withdrawals can
+   * never oversell. The StockMovement row is the immutable ledger.
+   */
+  async applyMovement(tx: Prisma.TransactionClient, dto: CreateMovementDto, userId?: string) {
     try {
       assertMovementInput({
         type: dto.type,
@@ -40,43 +56,46 @@ export class InventoryService {
       if (err instanceof InventoryError) throw new BadRequestException(err.message);
       throw err;
     }
+    await assertActiveComponent(tx, dto.componentId);
 
-    return this.prisma.$transaction(async (tx) => {
-      const qty = dto.quantity;
-
-      switch (dto.type as MovementType) {
-        case 'INBOUND':
-          await this.increment(tx, dto.componentId, dto.toLocationId!, qty);
-          break;
-        case 'OUTBOUND':
-          await this.decrementOrThrow(tx, dto.componentId, dto.fromLocationId!, qty);
-          break;
-        case 'TRANSFER':
-          await this.decrementOrThrow(tx, dto.componentId, dto.fromLocationId!, qty);
-          await this.increment(tx, dto.componentId, dto.toLocationId!, qty);
-          break;
-        case 'ADJUSTMENT': {
-          const locationId = (dto.fromLocationId ?? dto.toLocationId)!;
-          if (qty >= 0) await this.increment(tx, dto.componentId, locationId, qty);
-          else await this.decrementOrThrow(tx, dto.componentId, locationId, -qty);
-          break;
-        }
+    const qty = dto.quantity;
+    switch (dto.type as MovementType) {
+      case 'INBOUND':
+        await this.increment(tx, dto.componentId, dto.toLocationId!, qty);
+        break;
+      case 'OUTBOUND':
+        await decrementAvailableOrThrow(tx, dto.componentId, dto.fromLocationId!, qty);
+        break;
+      case 'TRANSFER':
+        await decrementAvailableOrThrow(tx, dto.componentId, dto.fromLocationId!, qty);
+        await this.increment(tx, dto.componentId, dto.toLocationId!, qty);
+        break;
+      case 'ADJUSTMENT': {
+        const locationId = (dto.fromLocationId ?? dto.toLocationId)!;
+        if (qty >= 0) await this.increment(tx, dto.componentId, locationId, qty);
+        else await decrementAvailableOrThrow(tx, dto.componentId, locationId, -qty);
+        break;
       }
+    }
 
-      return tx.stockMovement.create({
-        data: {
-          type: dto.type,
-          componentId: dto.componentId,
-          fromLocationId: dto.fromLocationId,
-          toLocationId: dto.toLocationId,
-          quantity: qty,
-          unitPrice: dto.unitPrice,
-          reference: dto.reference,
-          reason: dto.reason,
-          userId,
-        },
-      });
+    return tx.stockMovement.create({
+      data: {
+        type: dto.type,
+        componentId: dto.componentId,
+        fromLocationId: dto.fromLocationId,
+        toLocationId: dto.toLocationId,
+        quantity: qty,
+        unitPrice: dto.unitPrice,
+        reference: dto.reference,
+        reason: dto.reason,
+        userId,
+      },
     });
+  }
+
+  /** Best-effort alert refresh (never fails the stock operation itself). */
+  private async reevaluate(componentId: string) {
+    await this.notifications.evaluateComponent(componentId).catch(() => undefined);
   }
 
   private async increment(
@@ -92,32 +111,16 @@ export class InventoryService {
     });
   }
 
-  /** Atomic guarded decrement; throws if it would oversell. */
-  private async decrementOrThrow(
-    tx: Prisma.TransactionClient,
-    componentId: string,
-    locationId: string,
-    qty: number,
-  ) {
-    const res = await tx.stockLevel.updateMany({
-      where: { componentId, locationId, quantity: { gte: qty } },
-      data: { quantity: { decrement: qty } },
-    });
-    if (res.count === 0) {
-      throw new ConflictException(
-        `Insufficient stock for component ${componentId} at location ${locationId}`,
-      );
-    }
-  }
-
   /** Soft hold: reserved may never exceed physically present quantity. */
   async reserve(dto: ReservationDto) {
+    await assertActiveComponent(this.prisma, dto.componentId);
     const affected = await this.prisma.$executeRaw`
       UPDATE "StockLevel" SET reserved = reserved + ${dto.quantity}
       WHERE "componentId" = ${dto.componentId}
         AND "locationId" = ${dto.locationId}
         AND quantity - reserved >= ${dto.quantity}`;
-    if (affected === 0) throw new ConflictException('Not enough available to reserve');
+    if (affected === 0) throw new ConflictException('Disponibilità insufficiente da prenotare');
+    await this.reevaluate(dto.componentId);
     return { reserved: true };
   }
 
@@ -127,14 +130,15 @@ export class InventoryService {
       WHERE "componentId" = ${dto.componentId}
         AND "locationId" = ${dto.locationId}
         AND reserved >= ${dto.quantity}`;
-    if (affected === 0) throw new ConflictException('Cannot release more than reserved');
+    if (affected === 0) throw new ConflictException('Non puoi rilasciare più di quanto prenotato');
+    await this.reevaluate(dto.componentId);
     return { released: true };
   }
 
   /** Component-level rollup across all locations, with health classification. */
   async componentStock(componentId: string) {
-    const component = await this.prisma.component.findUnique({
-      where: { id: componentId },
+    const component = await this.prisma.component.findFirst({
+      where: { id: componentId, deletedAt: null },
       include: { stockLevels: { include: { location: true } } },
     });
     if (!component) throw new NotFoundException('Component not found');

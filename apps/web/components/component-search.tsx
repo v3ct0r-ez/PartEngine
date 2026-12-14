@@ -25,13 +25,25 @@ export function ComponentSearch({
         className="w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
         value={q}
         onChange={(e) => setQ(e.target.value)}
+        // Inside a <form> (e.g. purchase orders) Enter must pick, not submit.
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const first = data?.items[0];
+          if (q && first) {
+            onPick(first);
+            setQ('');
+          }
+        }}
         placeholder={placeholder}
+        aria-label={placeholder}
       />
       {q && data && data.items.length > 0 && (
         <ul className="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-border bg-background shadow-lg">
           {data.items.map((c) => (
             <li key={c.id}>
               <button
+                type="button"
                 onClick={() => {
                   onPick(c);
                   setQ('');

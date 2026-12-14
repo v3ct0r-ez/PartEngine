@@ -8,6 +8,7 @@ import {
   type FieldTemplate,
 } from '@partengine/core';
 import { Prisma } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   CreateComponentDto,
@@ -43,7 +44,10 @@ function withOnHand<T extends { stockLevels?: { quantity: unknown }[] }>(items: 
 
 @Injectable()
 export class ComponentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   // Short-lived cache of category keywords so the NL search parser recognises
   // admin-created categories without a DB hit on every keystroke.
@@ -83,7 +87,7 @@ export class ComponentsService {
 
     const projected = projectParameters(fields, params);
 
-    return this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
       const fieldByKey = new Map(
         (await tx.categoryField.findMany({ where: { categoryId: dto.categoryId } })).map((f) => [
           f.key,
@@ -125,6 +129,8 @@ export class ComponentsService {
       });
       return component;
     });
+    await this.notifications.evaluateComponent(saved.id).catch(() => undefined);
+    return saved;
   }
 
   async findOne(id: string) {
@@ -157,7 +163,7 @@ export class ComponentsService {
       if (errors.length) throw new BadRequestException({ message: 'Validation failed', errors });
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
       const data: Prisma.ComponentUpdateInput = {
         name: dto.name,
         description: dto.description,
@@ -203,6 +209,8 @@ export class ComponentsService {
 
       return tx.component.update({ where: { id }, data });
     });
+    await this.notifications.evaluateComponent(saved.id).catch(() => undefined);
+    return saved;
   }
 
   /**
@@ -301,6 +309,8 @@ export class ComponentsService {
 
   async remove(id: string) {
     await this.prisma.component.update({ where: { id }, data: { deletedAt: new Date() } });
+    // A deleted part must not keep alerts open in the bell.
+    await this.notifications.resolveEntity(id);
     return { id, deleted: true };
   }
 }

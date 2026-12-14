@@ -1,13 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  IsArray,
-  IsEmail,
-  IsInt,
-  IsNumber,
-  IsOptional,
-  IsString,
-  ValidateNested,
-} from 'class-validator';
+import { IsArray, IsEmail, IsInt, IsNumber, IsOptional, IsPositive, IsString, ValidateNested } from 'class-validator';
 
 export class CreateSupplierDto {
   @IsString() name: string;
@@ -42,7 +34,7 @@ export class UpsertSupplierPartDto {
 
 export class PoLineDto {
   @IsString() componentId: string;
-  @Type(() => Number) @IsNumber() quantity: number;
+  @Type(() => Number) @IsNumber() @IsPositive() quantity: number;
   @IsOptional() @Type(() => Number) @IsNumber() unitPrice?: number;
 }
 
@@ -60,7 +52,7 @@ export class SubmitOrderDto {
 
 export class ReceiveLineDto {
   @IsString() lineId: string;
-  @Type(() => Number) @IsNumber() quantity: number;
+  @Type(() => Number) @IsNumber() @IsPositive() quantity: number;
 }
 
 export class ReceiveOrderDto {

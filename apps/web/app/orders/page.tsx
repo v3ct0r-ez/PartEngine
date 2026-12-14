@@ -1,7 +1,9 @@
 'use client';
 
 import { ComponentSearch } from '@/components/component-search';
+import { confirmDialog, toast } from '@/components/ui-dialogs';
 import {
+  cancelPurchaseOrder,
   createPurchaseOrder,
   getPurchaseOrder,
   listPurchaseOrders,
@@ -101,15 +103,27 @@ function OrderDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const [recv, setRecv] = useState<Record<string, string>>({});
 
   const refresh = () => { qc.invalidateQueries({ queryKey: ['order', id] }); onChanged(); };
-  const submit = useMutation({ mutationFn: () => submitPurchaseOrder(id, locId), onSuccess: refresh });
+  // Stock-affecting actions: refresh every view that shows quantities/alerts.
+  const refreshStock = () => {
+    for (const key of ['stock', 'components', 'recent-movements', 'notifications', 'dashboard']) {
+      qc.invalidateQueries({ queryKey: [key] });
+    }
+  };
+  const submit = useMutation({ mutationFn: () => submitPurchaseOrder(id, locId), onSuccess: () => { refresh(); refreshStock(); } });
   const receive = useMutation({
     mutationFn: () => receivePurchaseOrder(id, locId, po.data!.lines
       .map((l) => ({ lineId: l.id, quantity: Number(recv[l.id] || 0) }))
       .filter((x) => x.quantity > 0)),
-    onSuccess: () => { setRecv({}); refresh(); qc.invalidateQueries({ queryKey: ['stock'] }); },
+    onSuccess: () => { setRecv({}); refresh(); refreshStock(); toast('Ricezione registrata'); },
+  });
+  const cancel = useMutation({
+    mutationFn: () => cancelPurchaseOrder(id),
+    onSuccess: () => { refresh(); refreshStock(); toast('Ordine annullato'); },
+    onError: (e) => toast((e as Error).message, 'error'),
   });
 
-  if (!po.data) return null;
+  if (po.isError) return <p className="text-sm text-red-500">{(po.error as Error).message}</p>;
+  if (!po.data) return <p className="text-sm text-muted-foreground">Caricamento…</p>;
   const p = po.data;
   const locations = wh?.locations ?? [];
 
@@ -155,7 +169,20 @@ function OrderDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
           ) : (
             <button onClick={() => receive.mutate()} disabled={!locId || receive.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">Registra ricezione</button>
           )}
-          {(submit.isError || receive.isError) && <span className="text-xs text-red-500">{((submit.error || receive.error) as Error)?.message}</span>}
+          <button
+            type="button"
+            onClick={async () => {
+              const msg = p.status === 'DRAFT'
+                ? `Annullare l'ordine ${p.code}?`
+                : `Annullare l'ordine ${p.code}? Le quantità non ancora ricevute verranno tolte da "in ordine"; quanto già ricevuto resta a magazzino.`;
+              if (await confirmDialog(msg)) cancel.mutate();
+            }}
+            disabled={cancel.isPending}
+            className="ml-auto rounded-md border border-border px-4 py-2 text-sm text-red-600 hover:bg-muted disabled:opacity-50"
+          >
+            Annulla ordine
+          </button>
+          {(submit.isError || receive.isError) && <span className="w-full text-xs text-red-500">{((submit.error || receive.error) as Error)?.message}</span>}
         </div>
       )}
       <p className="text-xs text-muted-foreground">Alla ricezione lo stock aumenta e i prezzi medio/ultimo del componente vengono aggiornati.</p>
