@@ -1,9 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { ADMIN_STATE } from './global-setup';
 import { signIn } from './helpers';
 
 // Authenticated journeys. These require the full stack (Postgres + API + Next)
 // to be running — the CI e2e job provisions it; locally start `pnpm dev` first.
+// The session comes from global-setup (signed in once); signIn() here only logs
+// in again if that session expired.
+test.use({ storageState: ADMIN_STATE });
+
 test.describe('authenticated app', () => {
   test.beforeEach(async ({ page }) => {
     await signIn(page);

@@ -17,3 +17,7 @@ test-results/
 # desktop (Electron) build artifacts
 apps/desktop/staging/
 apps/desktop/release/
+
+# Playwright: saved sessions & run output
+apps/web/e2e/.auth/
+apps/web/test-results/
