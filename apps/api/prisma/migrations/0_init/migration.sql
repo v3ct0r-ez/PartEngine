@@ -28,6 +28,9 @@ CREATE TYPE "AttachmentKind" AS ENUM ('DATASHEET', 'IMAGE', 'LABEL', 'OTHER');
 -- CreateEnum
 CREATE TYPE "NotificationKind" AS ENUM ('LOW_STOCK', 'CRITICAL_STOCK', 'OUT_OF_STOCK', 'ORDER_LATE', 'MISSING_DATASHEET', 'NO_LOCATION');
 
+-- CreateEnum
+CREATE TYPE "StockCountStatus" AS ENUM ('OPEN', 'APPLIED', 'CANCELLED');
+
 -- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
@@ -400,6 +403,35 @@ CREATE TABLE "Notification" (
     CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "StockCount" (
+    "id" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
+    "warehouseId" TEXT NOT NULL,
+    "rootLocationId" TEXT,
+    "status" "StockCountStatus" NOT NULL DEFAULT 'OPEN',
+    "note" TEXT,
+    "createdById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "appliedAt" TIMESTAMP(3),
+
+    CONSTRAINT "StockCount_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "StockCountLine" (
+    "id" TEXT NOT NULL,
+    "countId" TEXT NOT NULL,
+    "componentId" TEXT NOT NULL,
+    "locationId" TEXT NOT NULL,
+    "expected" DECIMAL(18,4) NOT NULL DEFAULT 0,
+    "counted" DECIMAL(18,4),
+    "countedAt" TIMESTAMP(3),
+    "applied" DECIMAL(18,4),
+
+    CONSTRAINT "StockCountLine_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 
@@ -550,6 +582,18 @@ CREATE INDEX "Notification_createdAt_idx" ON "Notification"("createdAt");
 -- CreateIndex
 CREATE INDEX "Notification_entityId_kind_idx" ON "Notification"("entityId", "kind");
 
+-- CreateIndex
+CREATE UNIQUE INDEX "StockCount_code_key" ON "StockCount"("code");
+
+-- CreateIndex
+CREATE INDEX "StockCount_warehouseId_status_idx" ON "StockCount"("warehouseId", "status");
+
+-- CreateIndex
+CREATE INDEX "StockCountLine_countId_idx" ON "StockCountLine"("countId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "StockCountLine_countId_componentId_locationId_key" ON "StockCountLine"("countId", "componentId", "locationId");
+
 -- AddForeignKey
 ALTER TABLE "RefreshToken" ADD CONSTRAINT "RefreshToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -636,6 +680,21 @@ ALTER TABLE "KitLine" ADD CONSTRAINT "KitLine_componentId_fkey" FOREIGN KEY ("co
 
 -- AddForeignKey
 ALTER TABLE "Attachment" ADD CONSTRAINT "Attachment_componentId_fkey" FOREIGN KEY ("componentId") REFERENCES "Component"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "StockCount" ADD CONSTRAINT "StockCount_warehouseId_fkey" FOREIGN KEY ("warehouseId") REFERENCES "Warehouse"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "StockCount" ADD CONSTRAINT "StockCount_rootLocationId_fkey" FOREIGN KEY ("rootLocationId") REFERENCES "Location"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "StockCountLine" ADD CONSTRAINT "StockCountLine_countId_fkey" FOREIGN KEY ("countId") REFERENCES "StockCount"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "StockCountLine" ADD CONSTRAINT "StockCountLine_componentId_fkey" FOREIGN KEY ("componentId") REFERENCES "Component"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "StockCountLine" ADD CONSTRAINT "StockCountLine_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
 -- Full-text search + fuzzy search for Component.
