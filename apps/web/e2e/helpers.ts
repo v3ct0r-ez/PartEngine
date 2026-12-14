@@ -28,15 +28,19 @@ export async function signIn(page: Page): Promise<void> {
 
   if (await dashboard.isVisible().catch(() => false)) return;
 
+  // Match by accessible label when present, else by placeholder (robust to
+  // the UI adding <label>s to these inputs).
+  const field = (label: RegExp, placeholder: string | RegExp) => page.getByLabel(label).or(page.getByPlaceholder(placeholder)).first();
+
   if (await setupHeading.isVisible().catch(() => false)) {
-    await page.getByPlaceholder(/Nome completo/).fill(E2E_ADMIN.name);
-    await page.getByPlaceholder('Email').fill(E2E_ADMIN.email);
-    await page.getByPlaceholder(/Password \(min/).fill(E2E_ADMIN.password);
-    await page.getByPlaceholder('Conferma password').fill(E2E_ADMIN.password);
+    await field(/^Nome completo/i, /Nome completo/).fill(E2E_ADMIN.name);
+    await field(/^Email/i, 'Email').fill(E2E_ADMIN.email);
+    await field(/^Password/i, /Password \(min/).fill(E2E_ADMIN.password);
+    await field(/^Conferma password/i, 'Conferma password').fill(E2E_ADMIN.password);
     await page.getByRole('button', { name: /Crea amministratore/ }).click();
   } else {
-    await page.getByPlaceholder('Email').fill(E2E_ADMIN.email);
-    await page.getByPlaceholder('Password').fill(E2E_ADMIN.password);
+    await field(/^Email/i, 'Email').fill(E2E_ADMIN.email);
+    await field(/^Password/i, 'Password').fill(E2E_ADMIN.password);
     await page.getByRole('button', { name: 'Accedi' }).click();
   }
 
