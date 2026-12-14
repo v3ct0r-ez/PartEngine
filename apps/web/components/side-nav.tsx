@@ -13,6 +13,8 @@ const ICON_NAME: Record<string, string> = {
   '/locations': 'locations',
   '/movements': 'movements',
   '/boms': 'boms',
+  '/kits': 'kits',
+  '/inventory-counts': 'counts',
   '/manufacturers': 'manufacturers',
   '/suppliers': 'suppliers',
   '/orders': 'orders',
@@ -22,7 +24,7 @@ const ICON_NAME: Record<string, string> = {
 };
 
 const SECTIONS: Array<{ heading?: string; items: Array<[string, string]> }> = [
-  { items: [['Dashboard', '/'], ['Componenti', '/components'], ['Categorie', '/categories'], ['Ubicazioni', '/locations'], ['Movimenti', '/movements'], ['BOM', '/boms']] },
+  { items: [['Dashboard', '/'], ['Componenti', '/components'], ['Categorie', '/categories'], ['Ubicazioni', '/locations'], ['Movimenti', '/movements'], ['Inventario', '/inventory-counts'], ['BOM', '/boms'], ['Kit', '/kits']] },
   { heading: 'Anagrafiche', items: [['Produttori', '/manufacturers'], ['Fornitori', '/suppliers'], ['Ordini', '/orders']] },
   { heading: 'Sistema', items: [['Utenti', '/users'], ['Preferenze', '/preferences'], ['Impostazioni', '/settings']] },
 ];

@@ -14,6 +14,8 @@ const PATHS: Record<string, ReactNode> = {
   locations: <><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
   movements: <><path d="M7 7h12l-3-3M17 17H5l3 3" /></>,
   boms: <><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>,
+  kits: <><path d="M21 8 12 3 3 8l9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8M12 13v8" /></>,
+  counts: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3h6v3H9zM8.5 12l2 2 4-4M8.5 17h7" /></>,
   manufacturers: <><path d="M3 21V10l6 4V10l6 4V7l6 4v10z" /><path d="M3 21h18" /></>,
   suppliers: <><rect x="1" y="6" width="13" height="10" rx="1" /><path d="M14 9h4l3 3v4h-7z" /><circle cx="6" cy="18" r="1.8" /><circle cx="17" cy="18" r="1.8" /></>,
   orders: <><path d="M6 6h15l-1.5 8h-12z" /><path d="M6 6 5 3H3" /><circle cx="8" cy="19" r="1.6" /><circle cx="18" cy="19" r="1.6" /></>,
