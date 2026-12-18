@@ -59,6 +59,22 @@ the default warehouse are seeded automatically on the API's first start.
 
 Tests: see [`docs/TESTING.md`](docs/TESTING.md).
 
+### Database schema changes (from 1.0.0)
+
+`prisma/migrations/0_init` is the schema shipped with **1.0.0** and is now
+**frozen**: installed databases have already applied it, and both runners (Prisma
+`migrate deploy` and the desktop runner, `_pe_migrations`) apply each migration
+folder only once. Every schema change after 1.0.0 must be a **new** migration:
+
+```bash
+# edit apps/api/prisma/schema.prisma, then:
+pnpm --filter @partengine/api exec prisma migrate dev --name <change>
+```
+
+The generated folder (`<timestamp>_<change>`) sorts after `0_init`, so existing
+installations pick it up automatically on the next start/update. Never edit or
+rename a migration that has been released.
+
 ## Documentation
 
 | Document | Covers |

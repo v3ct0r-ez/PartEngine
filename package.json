@@ -1,6 +1,6 @@
 {
   "name": "partengine",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "private": true,
   "description": "PartEngine — Enterprise Warehouse Management System for electronic components",
   "packageManager": "pnpm@10.0.0",

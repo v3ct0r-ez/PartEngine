@@ -1,6 +1,6 @@
 {
   "name": "@partengine/update-verifier",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "private": true,
   "description": "Standalone CLI to test & verify the PartEngine auto-update tool. Builds to a Windows .exe.",
   "bin": {
