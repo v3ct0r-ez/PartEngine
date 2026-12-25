@@ -3,15 +3,7 @@
 All notable changes to PartEngine are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.0.1] — 2026-12-25
-
-### Correzioni
-- Desktop: l'app non partiva se installata "per tutti gli utenti" (`C:\Program Files`).
-  All'avvio il database integrato provava a cambiare gli attributi del proprio `postgres.exe`
-  e Windows lo vietava (`EPERM: operation not permitted, chmod`). Su Windows il passaggio
-  ora viene saltato, e un eventuale errore non può più chiudere l'app senza spiegazione.
-
-## [1.0.0] — 2026-12-18
+## [1.0.0] — 2026-12-25
 
 First public release: the Windows all-in-one desktop app (installer + portable,
 embedded PostgreSQL, automatic updates from GitHub Releases) and the self-hosted
@@ -52,10 +44,11 @@ web/API stack.
 - PostgreSQL integrato con arresto pulito e migrazioni transazionali.
 - Backup completi (database, allegati, chiavi) con ripristino da Impostazioni.
 - Riavvio automatico dei servizi, log a rotazione, aggiornamenti automatici.
+- Funziona anche installato "per tutti gli utenti" (`C:\Program Files`): il database integrato
+  non tenta più di cambiare gli attributi dei propri eseguibili, operazione che Windows lì vieta.
 
 ### Note
 - Lo schema `0_init` è quello della 1.0.0 ed è congelato: le modifiche future al database
   arrivano come nuove migrazioni.
 
-[1.0.1]: https://github.com/v3ct0r-ez/PartEngine/releases/tag/v1.0.1
 [1.0.0]: https://github.com/v3ct0r-ez/PartEngine/releases/tag/v1.0.0
