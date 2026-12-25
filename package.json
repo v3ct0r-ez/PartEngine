@@ -1,6 +1,6 @@
 {
   "name": "partengine",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "PartEngine — Enterprise Warehouse Management System for electronic components",
   "packageManager": "pnpm@10.0.0",
@@ -38,6 +38,9 @@
       "@embedded-postgres/linux-x64",
       "@embedded-postgres/darwin-arm64",
       "@embedded-postgres/darwin-x64"
-    ]
+    ],
+    "patchedDependencies": {
+      "embedded-postgres@17.10.0-beta.17": "patches/embedded-postgres@17.10.0-beta.17.patch"
+    }
   }
 }

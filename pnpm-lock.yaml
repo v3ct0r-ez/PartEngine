@@ -5,6 +5,11 @@ settings:
   excludeLinksFromLockfile: false
   injectWorkspacePackages: true
 
+patchedDependencies:
+  embedded-postgres@17.10.0-beta.17:
+    hash: 57f46f26759dc7e941ca0bd0dbe4a364ec761390abeb859e0ab86163cb1270b2
+    path: patches/embedded-postgres@17.10.0-beta.17.patch
+
 importers:
 
   .:
@@ -111,7 +116,7 @@ importers:
         version: 6.8.9
       embedded-postgres:
         specifier: 17.10.0-beta.17
-        version: 17.10.0-beta.17
+        version: 17.10.0-beta.17(patch_hash=57f46f26759dc7e941ca0bd0dbe4a364ec761390abeb859e0ab86163cb1270b2)
       pg:
         specifier: ^8.13.1
         version: 8.21.0
@@ -5992,7 +5997,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  embedded-postgres@17.10.0-beta.17:
+  embedded-postgres@17.10.0-beta.17(patch_hash=57f46f26759dc7e941ca0bd0dbe4a364ec761390abeb859e0ab86163cb1270b2):
     dependencies:
       async-exit-hook: 2.0.1
       pg: 8.21.0
