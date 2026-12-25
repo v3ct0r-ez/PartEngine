@@ -20,7 +20,6 @@ export interface DesktopSettings {
 export interface DesktopPrinter {
   name: string;
   displayName: string;
-  isDefault: boolean;
 }
 
 export interface PartEngineBridge {

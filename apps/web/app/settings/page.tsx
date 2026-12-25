@@ -97,7 +97,7 @@ export default function SettingsPage() {
             >
               <option value="">Predefinita di sistema</option>
               {printers.map((p) => (
-                <option key={p.name} value={p.name}>{p.displayName || p.name}{p.isDefault ? ' (predefinita)' : ''}</option>
+                <option key={p.name} value={p.name}>{p.displayName || p.name}</option>
               ))}
             </select>
             <button onClick={() => window.partengine!.print.listPrinters().then(setPrinters)} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted" title="Aggiorna elenco">↻</button>

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsEmail, IsInt, IsNumber, IsOptional, IsPositive, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsEmail, IsInt, IsNumber, IsOptional, IsPositive, IsString, ValidateNested } from 'class-validator';
 
 export class CreateSupplierDto {
   @IsString() name: string;
@@ -30,6 +30,10 @@ export class UpsertSupplierPartDto {
   @IsOptional() @Type(() => Number) @IsNumber() unitPrice?: number;
   @IsOptional() @Type(() => Number) @IsInt() moq?: number;
   @IsOptional() @Type(() => Number) @IsInt() leadTimeDays?: number;
+}
+
+export class SetPreferredSupplierPartDto {
+  @IsBoolean() isPreferred: boolean;
 }
 
 export class ReorderLineDto {

@@ -8,6 +8,7 @@ import {
   CreateReorderDraftsDto,
   CreateSupplierDto,
   ReceiveOrderDto,
+  SetPreferredSupplierPartDto,
   SubmitOrderDto,
   UpdateSupplierDto,
   UpsertSupplierPartDto,
@@ -72,6 +73,12 @@ export class PurchasingController {
   @Post('supplier-parts')
   upsertPart(@Body() dto: UpsertSupplierPartDto) {
     return this.suppliers.upsertPart(dto);
+  }
+
+  @Roles('PURCHASING', 'WAREHOUSE_MANAGER')
+  @Patch('supplier-parts/:id/preferred')
+  setPreferredPart(@Param('id') id: string, @Body() dto: SetPreferredSupplierPartDto) {
+    return this.suppliers.setPreferredPart(id, dto.isPreferred);
   }
 
   @Get('components/:id/supplier-parts')

@@ -1,12 +1,14 @@
 'use client';
 
 import { AutoAcronyms } from '@/components/info-dot';
+import { toast } from '@/components/ui-dialogs';
 
 import {
   getComponent,
   getComponentStock,
   listSuppliers,
   listSupplierParts,
+  setPreferredSupplierPart,
   upsertSupplierPart,
 } from '@/lib/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -46,6 +48,15 @@ export function EconomicPanel({ componentId }: { componentId: string }) {
     },
   });
 
+  const prefer = useMutation({
+    mutationFn: (p: { id: string; isPreferred: boolean }) => setPreferredSupplierPart(p.id, p.isPreferred),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['supplier-parts', componentId] });
+      qc.invalidateQueries({ queryKey: ['reorder'] });
+    },
+    onError: (e) => toast((e as Error).message, 'error'),
+  });
+
   const c = comp.data;
   const avg = n(c?.avgPrice);
   const last = n(c?.lastPrice);
@@ -76,20 +87,40 @@ export function EconomicPanel({ componentId }: { componentId: string }) {
         <h3 className="mb-2 font-semibold">Prezzi fornitore</h3>
         <table className="w-full text-sm">
           <thead className="text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="py-1">Fornitore</th><th>Prezzo</th><th><AutoAcronyms>MOQ</AutoAcronyms></th><th>Lead (gg)</th></tr>
+            <tr><th className="w-9 py-1"><span className="sr-only">Preferito</span></th><th className="py-1">Fornitore</th><th>Prezzo</th><th><AutoAcronyms>MOQ</AutoAcronyms></th><th>Lead (gg)</th></tr>
           </thead>
           <tbody>
             {parts.data?.map((p) => (
               <tr key={p.id} className="border-t border-border">
+                <td className="py-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={!!p.isPreferred}
+                    aria-label={`Fornitore preferito: ${p.supplier?.name ?? '—'}`}
+                    title={p.isPreferred ? 'Preferito: usato per primo nel riordino. Clicca per togliere' : 'Imposta come preferito per il riordino'}
+                    disabled={prefer.isPending}
+                    onClick={() => prefer.mutate({ id: p.id, isPreferred: !p.isPreferred })}
+                    className={`rounded p-1 hover:bg-muted disabled:opacity-50 ${p.isPreferred ? 'text-primary' : 'text-muted-foreground'}`}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill={p.isPreferred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />
+                    </svg>
+                  </button>
+                </td>
                 <td className="py-1">{p.supplier?.name ?? '—'}</td>
                 <td>{p.unitPrice != null ? `${Number(p.unitPrice).toLocaleString('it-IT')} ${p.currency || currency}` : '—'}</td>
                 <td>{p.moq ?? '—'}</td>
                 <td>{p.leadTimeDays ?? '—'}</td>
               </tr>
             ))}
-            {parts.data?.length === 0 && <tr><td colSpan={4} className="py-2 text-muted-foreground">Nessun prezzo fornitore.</td></tr>}
+            {parts.data?.length === 0 && <tr><td colSpan={5} className="py-2 text-muted-foreground">Nessun prezzo fornitore.</td></tr>}
           </tbody>
         </table>
+        {!!parts.data?.length && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            La stella indica il fornitore preferito, proposto per primo nel riordino. Senza stella si usa il più economico.
+          </p>
+        )}
         <form onSubmit={(e) => { e.preventDefault(); if (supplierId) add.mutate(); }} className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
           <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Fornitore</span>
             <select className={inp} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>

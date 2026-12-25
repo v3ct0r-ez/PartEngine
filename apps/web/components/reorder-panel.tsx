@@ -42,7 +42,7 @@ export function ReorderPanel({ onCreated }: { onCreated: (firstOrderId: string) 
     const m = new Map<string, { label: string; rows: ReorderSuggestion[] }>();
     for (const r of rows) {
       const key = r.supplier?.id ?? '';
-      const g = m.get(key) ?? { label: r.supplier?.name ?? 'Senza fornitore preferito', rows: [] };
+      const g = m.get(key) ?? { label: r.supplier?.name ?? 'Senza fornitore', rows: [] };
       g.rows.push(r);
       m.set(key, g);
     }
@@ -118,7 +118,7 @@ export function ReorderPanel({ onCreated }: { onCreated: (firstOrderId: string) 
                       const s = state(r);
                       const offer = r.offers.find((o) => o.supplierId === s.supplierId);
                       const supplierOptions = r.offers.length
-                        ? r.offers.map((o) => ({ id: o.supplierId, name: o.supplierName }))
+                        ? r.offers.map((o) => ({ id: o.supplierId, name: o.isPreferred ? `★ ${o.supplierName}` : o.supplierName }))
                         : (suppliers.data ?? []).map((x) => ({ id: x.id, name: x.name }));
                       return (
                         <tr key={r.componentId} className="border-t border-border">

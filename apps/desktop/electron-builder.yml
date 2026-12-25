@@ -5,7 +5,7 @@ copyright: PartEngine
 # node-linker=hoisted it lives in the root node_modules, not apps/desktop's, and
 # electron-builder (run from apps/desktop) can't compute the version from it.
 # With this set, electron-builder fetches the matching Electron binaries itself.
-electronVersion: 33.4.11
+electronVersion: 45.8.2
 
 # Package the modules pnpm installed (lockfile versions + patches/). By default
 # electron-builder finds no apps/desktop/node_modules (hoisted linker) and runs

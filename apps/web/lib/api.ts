@@ -630,6 +630,14 @@ export function upsertSupplierPart(body: {
   return request<SupplierPart>('/supplier-parts', { method: 'POST', body: JSON.stringify(body) });
 }
 
+/** Mark (or unmark) the preferred supplier used first by the reorder suggestions. */
+export function setPreferredSupplierPart(id: string, isPreferred: boolean) {
+  return request<SupplierPart[]>(`/supplier-parts/${id}/preferred`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isPreferred }),
+  });
+}
+
 // ── Purchase orders ───────────────────────────────────────────
 export interface PoSummary {
   id: string;
@@ -739,7 +747,12 @@ export interface Attachment {
 export function listAttachments(componentId: string) {
   return request<Attachment[]>(`/components/${componentId}/attachments`);
 }
+/** Same limit as the API (attachments.controller.ts). */
+const MAX_ATTACHMENT_MB = 50;
 export async function uploadAttachment(componentId: string, file: File) {
+  if (file.size > MAX_ATTACHMENT_MB * 1024 * 1024) {
+    throw new Error(`il file supera il limite di ${MAX_ATTACHMENT_MB} MB`);
+  }
   const fd = new FormData();
   fd.append('file', file);
   const res = await withAuthRetry(() =>

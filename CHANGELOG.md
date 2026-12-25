@@ -3,6 +3,28 @@
 All notable changes to PartEngine are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] — 2026-12-26
+
+### Sicurezza
+- Next.js 15.5.31: corregge falle critiche, tra cui l'esecuzione di codice senza login sui server Windows.
+- Electron 45 (era 33, non più supportato).
+- Aggiornate le altre librerie con vulnerabilità note (multer, express/body-parser, proxy-addr, qs, sharp, js-yaml…).
+- Disattivato l'ottimizzatore immagini di Next.js, che l'app non usa.
+
+### Novità
+- **Fornitore preferito**: la stella in "Prezzi fornitore" sceglie il fornitore proposto per primo
+  nel riordino; senza stella si usa il più economico.
+
+### Correzioni
+- Allegati oltre 10 MB: il caricamento falliva con errore 500; ora funziona fino al limite di 50 MB,
+  con un messaggio chiaro oltre il limite.
+- Allegati con lettere accentate nel nome: il nome non viene più alterato.
+
+### Note
+- L'elenco stampanti non segnala più quale sia la predefinita (dato rimosso da Electron);
+  "Predefinita di sistema" continua a usarla.
+- Nessuna modifica al database.
+
 ## [1.0.0] — 2026-12-25
 
 First public release: the Windows all-in-one desktop app (installer + portable,
@@ -53,4 +75,5 @@ web/API stack.
 - Lo schema `0_init` è quello della 1.0.0 ed è congelato: le modifiche future al database
   arrivano come nuove migrazioni.
 
+[1.0.1]: https://github.com/v3ct0r-ez/PartEngine/releases/tag/v1.0.1
 [1.0.0]: https://github.com/v3ct0r-ez/PartEngine/releases/tag/v1.0.0

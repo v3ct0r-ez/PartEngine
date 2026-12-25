@@ -246,7 +246,7 @@ function registerIpc() {
   ipcMain.handle('print:listPrinters', async () => {
     try {
       const printers = (await mainWindow?.webContents.getPrintersAsync()) ?? [];
-      return printers.map((p) => ({ name: p.name, displayName: p.displayName, isDefault: p.isDefault }));
+      return printers.map((p) => ({ name: p.name, displayName: p.displayName }));
     } catch {
       return [];
     }

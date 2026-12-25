@@ -1,6 +1,6 @@
 {
   "name": "@partengine/desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "productName": "PartEngine",
   "author": "PartEngine",
@@ -21,7 +21,7 @@
   "devDependencies": {
     "@types/node": "^22.7.0",
     "@types/pg": "^8.11.10",
-    "electron": "^33.0.0",
+    "electron": "45.8.2",
     "electron-builder": "^25.1.8",
     "typescript": "^5.6.3"
   }

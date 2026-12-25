@@ -80,6 +80,22 @@ export class SuppliersService {
     return part;
   }
 
+  /**
+   * Mark (or unmark) a price record as the component's preferred supplier; at
+   * most one per component. Raw SQL on purpose: one atomic statement, and it
+   * leaves "updatedAt" alone, which decides the component's last price.
+   */
+  async setPreferredPart(id: string, isPreferred: boolean) {
+    const part = await this.prisma.supplierPart.findUnique({ where: { id }, select: { componentId: true } });
+    if (!part) throw new NotFoundException('Prezzo fornitore non trovato');
+    if (isPreferred) {
+      await this.prisma.$executeRaw`UPDATE "SupplierPart" SET "isPreferred" = ("id" = ${id}) WHERE "componentId" = ${part.componentId}`;
+    } else {
+      await this.prisma.$executeRaw`UPDATE "SupplierPart" SET "isPreferred" = false WHERE "id" = ${id}`;
+    }
+    return this.partsForComponent(part.componentId);
+  }
+
   /** Recompute a component's lastPrice (most recent supplier price) and avgPrice
    *  (mean across suppliers) from its supplier parts. */
   private async syncComponentPrice(componentId: string) {

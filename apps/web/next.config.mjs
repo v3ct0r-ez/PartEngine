@@ -44,6 +44,12 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  // next/image is not used: switch the optimizer off so its endpoint (and the
+  // image codecs behind it) isn't reachable.
+  images: { unoptimized: true },
+  // Attachments go through the /api proxy: Next cuts proxied bodies at 10 MB by
+  // default, the API accepts files up to 50 MB.
+  experimental: { middlewareClientMaxBodySize: '55mb' },
   output: 'standalone',
   // Trace from the monorepo root so the standalone bundle includes all
   // dependencies (incl. Next's own, e.g. styled-jsx) with a resolvable layout —

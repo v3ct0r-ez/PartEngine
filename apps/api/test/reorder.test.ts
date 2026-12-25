@@ -41,6 +41,28 @@ describeDb('reorder below minimum', () => {
     expect(row!.offers).toHaveLength(2);
   });
 
+  it('setting the preferred supplier is exclusive, reversible, and leaves prices alone', async () => {
+    const { c } = await lowPart({ min: 10, have: 0 });
+    const cheap = await ctx.suppliers.create({ name: uid('Cheap') } as never);
+    const dear = await ctx.suppliers.create({ name: uid('Dear') } as never);
+    const p1 = await ctx.suppliers.upsertPart({ supplierId: dear.id, componentId: c.id, unitPrice: 0.05 } as never);
+    const p2 = await ctx.suppliers.upsertPart({ supplierId: cheap.id, componentId: c.id, unitPrice: 0.01 } as never);
+    expect((await find(c.id))?.supplier?.id).toBe(cheap.id);
+
+    await ctx.suppliers.setPreferredPart(p1.id, true);
+    expect((await find(c.id))?.supplier?.id).toBe(dear.id);
+    const before = await ctx.prisma.supplierPart.findUniqueOrThrow({ where: { id: p1.id } });
+    expect(before.updatedAt).toEqual(p1.updatedAt);
+
+    const swapped = await ctx.suppliers.setPreferredPart(p2.id, true);
+    expect(swapped.filter((p) => p.isPreferred).map((p) => p.id)).toEqual([p2.id]);
+
+    await ctx.suppliers.setPreferredPart(p1.id, true);
+    await ctx.suppliers.setPreferredPart(p1.id, false);
+    expect((await find(c.id))?.supplier?.id).toBe(cheap.id);
+    await expect(ctx.suppliers.setPreferredPart('missing', true)).rejects.toThrow('non trovato');
+  });
+
   it('ignores parts above minimum, without minimum, or deleted', async () => {
     const ok = await lowPart({ min: 5, have: 20 });
     const noMin = await lowPart({ min: 0, have: 0 });

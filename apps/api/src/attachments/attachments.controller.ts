@@ -10,6 +10,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Roles } from '../auth/roles.decorator';
@@ -28,7 +29,8 @@ export class AttachmentsController {
 
   @Roles('WAREHOUSE_MANAGER', 'TECHNICIAN')
   @Post('components/:id/attachments')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 50 * 1024 * 1024 } }))
+  // Browsers send file names as UTF-8; multer's default (latin1) garbles accents.
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 50 * 1024 * 1024 }, defParamCharset: 'utf8' } as MulterOptions))
   upload(@Param('id') id: string, @UploadedFile() file?: PeFile) {
     if (!file) throw new BadRequestException('No file uploaded');
     return this.attachments.upload(id, file);
