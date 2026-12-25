@@ -46,6 +46,8 @@ web/API stack.
 - Riavvio automatico dei servizi, log a rotazione, aggiornamenti automatici.
 - Funziona anche installato "per tutti gli utenti" (`C:\Program Files`): il database integrato
   non tenta più di cambiare gli attributi dei propri eseguibili, operazione che Windows lì vieta.
+- L'installer mostra cosa sta facendo: percentuale di estrazione, copia dei file, registrazione.
+- Corretto un crash dell'installer all'avvio (la finestra non compariva dopo "Esegui comunque").
 
 ### Note
 - Lo schema `0_init` è quello della 1.0.0 ed è congelato: le modifiche future al database
