@@ -1,0 +1,82 @@
+diff --git a/templates/nsis/installSection.nsh b/templates/nsis/installSection.nsh
+index 053772f55ca6ece52f0a34c4fa0f05c9a5f07bd2..780e3c24eea6e4768a4146bc022d41f28d734554 100644
+--- a/templates/nsis/installSection.nsh
++++ b/templates/nsis/installSection.nsh
+@@ -1,5 +1,19 @@
+ !include installer.nsh
+ 
++# PartEngine patch: electron-builder leaves the progress page without any text
++# (SetDetailsPrint none). Say which step is running.
++!macro installStatus IT EN
++  ${IfNot} ${Silent}
++    SetDetailsPrint textonly
++    ${if} $LANGUAGE == 1040
++      DetailPrint "${IT}"
++    ${else}
++      DetailPrint "${EN}"
++    ${endif}
++    SetDetailsPrint none
++  ${endif}
++!macroend
++
+ InitPluginsDir
+ 
+ ${IfNot} ${Silent}
+@@ -32,6 +46,7 @@ StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+   ${endif}
+   !insertmacro CHECK_APP_RUNNING
+ !else
++  !insertmacro installStatus "Controllo che ${PRODUCT_NAME} non sia in esecuzione..." "Checking that ${PRODUCT_NAME} is not running..."
+   ${ifNot} ${UAC_IsInnerInstance}
+     !insertmacro CHECK_APP_RUNNING
+   ${endif}
+@@ -49,6 +64,7 @@ ${if} $isTryToKeepShortcuts == "true"
+   ${endIf}
+ ${endif}
+ 
++!insertmacro installStatus "Rimozione della versione precedente, se presente (i dati restano)..." "Removing the previous version, if any (your data is kept)..."
+ !insertmacro uninstallOldVersion SHELL_CONTEXT
+ !insertmacro handleUninstallResult SHELL_CONTEXT
+ 
+@@ -63,7 +79,9 @@ SetOutPath $INSTDIR
+   File /oname=uninstallerIcon.ico "${UNINSTALLER_ICON}"
+ !endif
+ 
++!insertmacro installStatus "Estrazione e copia dei file: può richiedere qualche minuto..." "Extracting and copying files: this can take a few minutes..."
+ !insertmacro installApplicationFiles
++!insertmacro installStatus "Registrazione del programma e creazione dei collegamenti..." "Registering the program and creating shortcuts..."
+ !insertmacro registryAddInstallInfo
+ !insertmacro addStartMenuLink $keepShortcuts
+ !insertmacro addDesktopLink $keepShortcuts
+diff --git a/templates/nsis/multiUser.nsh b/templates/nsis/multiUser.nsh
+index 3de631bf0ce5095d03062ba98a68c5249904911e..58a1a4d843747fa536090423d91dd514f5be1907 100644
+--- a/templates/nsis/multiUser.nsh
++++ b/templates/nsis/multiUser.nsh
+@@ -28,15 +28,22 @@ Var installMode
+       StrCpy $INSTDIR $perUserInstallationFolder
+     ${else}
+       StrCpy $0 "$LocalAppData\Programs"
+-      System::Store S
+-      # Win7 has a per-user programfiles known folder and this can be a non-default location
++      # PartEngine patch (same fix as electron-builder 26): the old code copied
++      # NSIS_MAX_STRLEN characters from the returned pointer, reading past the end
++      # of the much shorter string. Depending on the heap layout that crashed the
++      # installer (0xc0000005 in System.dll) before any window was shown.
++      Push $1
++      Push $2
++      StrCpy $2 0
+       System::Call 'SHELL32::SHGetKnownFolderPath(g "${FOLDERID_UserProgramFiles}", i ${KF_FLAG_CREATE}, p 0, *p .r2)i.r1'
+       ${If} $1 == 0
+-        System::Call '*$2(&w${NSIS_MAX_STRLEN} .s)'
+-        StrCpy $0 $1
++        System::Call 'KERNEL32::lstrcpynW(w .r0, p r2, i ${NSIS_MAX_STRLEN})p'
++      ${endif}
++      ${If} $2 != 0
+         System::Call 'OLE32::CoTaskMemFree(p r2)'
+       ${endif}
+-      System::Store L
++      Pop $2
++      Pop $1
+       StrCpy $INSTDIR "$0\${APP_FILENAME}"
+     ${endif}
+ 

@@ -40,7 +40,8 @@
       "@embedded-postgres/darwin-x64"
     ],
     "patchedDependencies": {
-      "embedded-postgres@17.10.0-beta.17": "patches/embedded-postgres@17.10.0-beta.17.patch"
+      "embedded-postgres@17.10.0-beta.17": "patches/embedded-postgres@17.10.0-beta.17.patch",
+      "app-builder-lib@25.1.8": "patches/app-builder-lib@25.1.8.patch"
     }
   }
 }
