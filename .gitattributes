@@ -1,0 +1,2 @@
+# pnpm hashes and applies these: keep them identical on Windows checkouts.
+patches/*.patch text eol=lf

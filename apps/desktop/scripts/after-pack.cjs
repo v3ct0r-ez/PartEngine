@@ -13,5 +13,12 @@ module.exports = async function afterPack(context) {
       throw new Error(`${file} was packaged without its pnpm patch (see patches/)`);
     }
   }
-  console.log(`  ✓ patched modules verified (${PATCHED.length})`);
+  // The installer templates come from app-builder-lib itself, also patched.
+  const lib = path.dirname(require.resolve('app-builder-lib/package.json', { paths: [process.cwd(), __dirname] }));
+  for (const file of ['multiUser.nsh', 'installSection.nsh', 'include/extractAppPackage.nsh']) {
+    if (!fs.readFileSync(path.join(lib, 'templates', 'nsis', file), 'utf8').includes('PartEngine patch')) {
+      throw new Error(`app-builder-lib ${file} is missing its pnpm patch (see patches/)`);
+    }
+  }
+  console.log('  ✓ pnpm patches verified in the package and installer templates');
 };
