@@ -1,5 +1,29 @@
+diff --git a/templates/nsis/include/extractAppPackage.nsh b/templates/nsis/include/extractAppPackage.nsh
+index f5470bf52e923dc47266cea4684c76ef78ced451..2bd90484b742a8ebd13f0bf33c4e67bf1dbfec1c 100644
+--- a/templates/nsis/include/extractAppPackage.nsh
++++ b/templates/nsis/include/extractAppPackage.nsh
+@@ -94,7 +94,18 @@
+   CreateDirectory "$PLUGINSDIR\7z-out"
+   ClearErrors
+   SetOutPath "$PLUGINSDIR\7z-out"
+-  Nsis7z::Extract "${FILE}"
++  # PartEngine patch: show the extraction percentage, then the copy step
++  # (installStatus is not defined for the portable build).
++  !ifmacrodef installStatus
++    ${if} $LANGUAGE == 1040
++      Nsis7z::ExtractWithDetails "${FILE}" "Passo 1 di 2 - Estrazione dei file: %s"
++    ${else}
++      Nsis7z::ExtractWithDetails "${FILE}" "Step 1 of 2 - Extracting files: %s"
++    ${endif}
++    !insertmacro installStatus "Passo 2 di 2 - Copia dei file nella cartella del programma: può richiedere qualche minuto..." "Step 2 of 2 - Copying files to the program folder: this can take a few minutes..."
++  !else
++    Nsis7z::Extract "${FILE}"
++  !endif
+   Pop $R0
+   SetOutPath $R0
+ 
 diff --git a/templates/nsis/installSection.nsh b/templates/nsis/installSection.nsh
-index 053772f55ca6ece52f0a34c4fa0f05c9a5f07bd2..780e3c24eea6e4768a4146bc022d41f28d734554 100644
+index 053772f55ca6ece52f0a34c4fa0f05c9a5f07bd2..f079382cca43c60a7f86a56ec9226e276e9bb697 100644
 --- a/templates/nsis/installSection.nsh
 +++ b/templates/nsis/installSection.nsh
 @@ -1,5 +1,19 @@
@@ -42,7 +66,7 @@ index 053772f55ca6ece52f0a34c4fa0f05c9a5f07bd2..780e3c24eea6e4768a4146bc022d41f2
    File /oname=uninstallerIcon.ico "${UNINSTALLER_ICON}"
  !endif
  
-+!insertmacro installStatus "Estrazione e copia dei file: può richiedere qualche minuto..." "Extracting and copying files: this can take a few minutes..."
++!insertmacro installStatus "Preparazione dei file..." "Preparing files..."
  !insertmacro installApplicationFiles
 +!insertmacro installStatus "Registrazione del programma e creazione dei collegamenti..." "Registering the program and creating shortcuts..."
  !insertmacro registryAddInstallInfo
