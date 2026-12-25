@@ -7,6 +7,13 @@ copyright: PartEngine
 # With this set, electron-builder fetches the matching Electron binaries itself.
 electronVersion: 33.4.11
 
+# Package the modules pnpm installed (lockfile versions + patches/). By default
+# electron-builder finds no apps/desktop/node_modules (hoisted linker) and runs
+# its own `npm install` there: no lockfile, and our pnpm patches silently lost.
+npmRebuild: false
+# Fails the build if a patched module was packaged without its patch.
+afterPack: scripts/after-pack.cjs
+
 directories:
   output: release
   buildResources: static
