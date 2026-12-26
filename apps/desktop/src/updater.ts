@@ -38,7 +38,7 @@ export interface UpdaterState {
 export class UpdaterManager {
   private state: UpdaterState = {
     phase: 'idle',
-    currentVersion: autoUpdater.currentVersion?.version ?? '1.0.3',
+    currentVersion: autoUpdater.currentVersion?.version ?? '1.0.4',
     latestVersion: null,
     releaseNotes: null,
     percent: 0,

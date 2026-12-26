@@ -3,6 +3,12 @@
 All notable changes to PartEngine are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.4] — 2026-12-26
+
+### Novità
+- **Etichette delle ubicazioni**: codice e tipo ("A-01", "Contenitore") riempiono tutta l'etichetta, in
+  qualsiasi formato, invece di avere una dimensione fissa.
+
 ## [1.0.3] — 2026-12-26
 
 ### Correzioni

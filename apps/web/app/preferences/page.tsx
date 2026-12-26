@@ -408,6 +408,10 @@ function LabelPrefsSection() {
         <input type="checkbox" checked={lab.border} onChange={(e) => set({ border: e.target.checked })} className="h-4 w-4" />
       </label>
 
+      <p className="text-xs text-muted-foreground">
+        Le dimensioni del testo valgono per le etichette con QR. In quelle di sole scritte delle ubicazioni il testo riempie da solo tutta l’etichetta.
+      </p>
+
       {/* Live preview */}
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Anteprima</p>

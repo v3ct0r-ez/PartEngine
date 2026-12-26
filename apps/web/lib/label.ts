@@ -41,7 +41,7 @@ export interface LabelPrefs {
   textAlign: 'left' | 'center' | 'right';
   /** Text colour as #rrggbb (code + name). */
   textColor: string;
-  /** Code text size in millimetres. */
+  /** Code text size in millimetres (QR labels; text-only ones fill the label). */
   codeFontMm: number;
   /** Name text size in millimetres (when shown alongside the code). */
   nameFontMm: number;
@@ -152,6 +152,50 @@ function fitNameFontMm(name: string, colW: number, colH: number): number {
   return Math.max(1.6, Math.min(4, byWord, byArea));
 }
 
+const MONO = '"JetBrains Mono", "Roboto Mono", "SF Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace';
+const SANS = '"Inter", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif';
+
+/** The ink box of a text for a font size of 1, measured with the fonts of this PC. */
+function measureInk(text: string, weight: number, family: string): { w: number; up: number; down: number } {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return { w: text.length * 0.62, up: 0.75, down: 0.22 };
+  ctx.font = `${weight} 200px ${family}`;
+  const m = ctx.measureText(text);
+  return {
+    w: Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 200,
+    up: m.actualBoundingBoxAscent / 200,
+    down: Math.max(m.actualBoundingBoxDescent, 0) / 200,
+  };
+}
+
+/**
+ * A text-only label: the code and, below, the name, as large as the label
+ * allows. Each line fills the width; if together they are too tall, both shrink.
+ */
+function textLabelSvg(W: number, H: number, margin: number, color: string, code?: string, name?: string): string {
+  const w = W - margin * 2;
+  const h = H - margin * 2;
+  const lines = [
+    code ? { text: code, weight: 800, family: MONO, ...measureInk(code, 800, MONO) } : null,
+    name ? { text: name, weight: 600, family: SANS, ...measureInk(name, 600, SANS) } : null,
+  ].filter((l) => l !== null);
+  if (lines.length === 0) return '';
+  const sizes = lines.map((l) => w / l.w);
+  // The code stays the main text, even next to a very short name.
+  if (lines.length === 2) sizes[1] = Math.min(sizes[1], sizes[0] * 0.6);
+  const gap = lines.length === 2 ? h * 0.1 : 0;
+  const inkHeight = lines.reduce((sum, l, i) => sum + (l.up + l.down) * sizes[i], 0);
+  const scale = Math.min(1, (h - gap) / inkHeight);
+  let y = (H - inkHeight * scale - gap) / 2;
+  const texts = lines.map((l, i) => {
+    const size = sizes[i] * scale;
+    const baseline = y + l.up * size;
+    y = baseline + l.down * size + gap;
+    return `<text x="${W / 2}" y="${baseline.toFixed(3)}" text-anchor="middle" font-size="${size.toFixed(3)}" font-weight="${l.weight}" fill="${color}" class="${l.family === MONO ? 'mono' : 'sans'}">${escapeHtml(l.text)}</text>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="display:block;width:${W}mm;height:${H}mm">${texts.join('')}</svg>`;
+}
+
 /** The shared HTML document shell (page size + font/layout CSS). */
 function labelDoc(widthMm: number, heightMm: number, title: string, body: string): string {
   return `<!doctype html><html><head><title>${escapeHtml(title)}</title>
@@ -162,15 +206,13 @@ function labelDoc(widthMm: number, heightMm: number, title: string, body: string
         /* Crisp, high-contrast glyphs for both the screen preview and the printer. */
         -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
       /* Monospace stack with a true tabular, high-legibility face first. */
-      .mono { font-family: "JetBrains Mono", "Roboto Mono", "SF Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
+      .mono { font-family: ${MONO};
         font-feature-settings: "tnum" 1, "zero" 1; font-variant-ligatures: none; }
-      .sans { font-family: "Inter", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .sans { font-family: ${SANS}; }
       .label { display: flex; align-items: center; }
-      .label.center { flex-direction: column; justify-content: center; text-align: center; gap: 1mm; }
       .qr { image-rendering: pixelated; }
       .info { min-width: 0; overflow: hidden; }
       .code { font-weight: 700; line-height: 1.05; letter-spacing: 0.01em; overflow-wrap: anywhere; }
-      .bigcode { font-weight: 800; font-size: 10mm; line-height: 0.95; letter-spacing: 0.02em; }
       .name { font-weight: 500; line-height: 1.2; margin-top: 1.2mm;
               overflow-wrap: anywhere; /* break over-long words instead of clipping */
               display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -231,10 +273,9 @@ export async function buildLabelHtml(spec: LabelSpec, prefs: LabelPrefs = DEFAUL
     return labelDoc(W, H, spec.code, body);
   }
 
-  // Text-only label (e.g. root locations): big centred code (+ optional name).
-  const body = `<div class="label center" style="width:${W}mm;height:${H}mm;padding:${pad}mm${border}">${
-    showCode ? `<div class="bigcode mono" style="color:${color}">${escapeHtml(spec.code)}</div>` : ''
-  }${showName ? `<div class="name sans" style="font-size:${nameMm}mm;color:${color}">${escapeHtml(spec.name ?? '')}</div>` : ''}</div>`;
+  // Text-only label (e.g. root locations): the text fills the whole label.
+  const svg = textLabelSvg(W, H, Math.max(pad, prefs.border ? 1 : 0.5), color, showCode ? spec.code : undefined, showName ? spec.name : undefined);
+  const body = `<div class="label" style="width:${W}mm;height:${H}mm;position:relative${border}"><div style="position:absolute;inset:${prefs.border ? '-0.2mm' : '0'}">${svg}</div></div>`;
   return labelDoc(W, H, spec.code, body);
 }
 
