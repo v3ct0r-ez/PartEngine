@@ -109,9 +109,11 @@ export function quantityCodeToken(magnitude: number, unit: string): string {
   return (sign + body.replace(/^-/, '') + unitAscii).replace(/[^a-zA-Z0-9.]/g, '').toUpperCase();
 }
 
-// Construction/secondary ENUM fields that aren't part of how you *recognise* a
-// part, so they're kept out of the auto name/code to avoid noise.
-const NAME_ENUM_DENYLIST = new Set(['mount', 'series', 'technology']);
+// Construction/secondary fields that aren't part of how you *recognise* a part,
+// so they're kept out of the auto name/code to avoid noise.
+const NAME_DENYLIST = new Set([
+  'mount', 'series', 'technology', 'coil_type', 'viewing_angle', 'frequency_min', 'frequency_max',
+]);
 
 // Text and plain-number fields that tell two parts apart. Many categories are
 // described mostly by these: without them an M3×10 screw and an M4×20 one would
@@ -147,7 +149,7 @@ export interface NamingFieldMeta {
  *     "1PCT" in the code — so two otherwise-identical parts that differ only by
  *     tolerance get *distinct* codes;
  *   - every identifying ENUM (e.g. colour, dielectric, channel, footprint),
- *     except construction details (mount/series/technology);
+ *     except construction and secondary details (NAME_DENYLIST);
  *   - the text and plain numbers that identify a part (package, thread, length,
  *     number of pins…), and any the category marks as required — so an admin
  *     decides it for custom categories too.
@@ -173,6 +175,7 @@ export function composeNaming(opts: {
 
   for (const f of fields) {
     const raw = params[f.key];
+    if (NAME_DENYLIST.has(f.key)) continue;
     if (raw == null || String(raw).trim() === '') continue;
 
     if (f.type === 'QUANTITY' && f.unit && f.unit !== '%') {
@@ -188,7 +191,6 @@ export function composeNaming(opts: {
         codeParts.push(compact(`${n}PCT`, true)); // also in the code: distinct tolerances ⇒ distinct codes
       }
     } else if (f.type === 'ENUM') {
-      if (NAME_ENUM_DENYLIST.has(f.key)) continue;
       const token = String(raw);
       nameParts.push(token);
       codeParts.push(compact(token));

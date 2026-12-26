@@ -52,7 +52,8 @@ export const TAXONOMY: TaxonomyGroup[] = [
         Q('capacitance', 'Capacità', 'F', true), Q('voltage', 'Tensione', 'V'), Q('tolerance', 'Tolleranza', '%'),
         EN('dielectric', 'Dielettrico', ['C0G', 'NP0', 'X5R', 'X7R', 'X8R', 'Y5V', 'Elettrolitico', 'Tantalio', 'Film', 'Mica', 'Supercondensatore']),
         Q('esr', 'ESR', 'Ω'), Q('ripple_current', 'Corrente ripple', 'A'), BO('polarized', 'Polarizzato'),
-        EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', [...FOOTPRINT, 'Case A', 'Case B', 'Case C', 'Case D']) ] },
+        EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', [...FOOTPRINT, 'Case A', 'Case B', 'Case C', 'Case D']),
+        ST('case_size', 'Dimensioni') ] },
       { slug: 'inductors', name: 'Induttori', codePrefix: 'L', fields: [
         Q('inductance', 'Induttanza', 'H', true), Q('tolerance', 'Tolleranza', '%'), Q('current_rated', 'Corrente nominale', 'A'),
         Q('current_saturation', 'Corrente saturazione', 'A'), Q('dcr', 'DCR', 'Ω'), BO('shielded', 'Schermato'),
@@ -94,7 +95,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
         EN('color', 'Colore', ['Rosso', 'Verde', 'Blu', 'Bianco', 'Giallo', 'Arancione', 'RGB', 'IR', 'UV']),
         Q('vf', 'Tensione diretta', 'V'), Q('if_forward', 'Corrente diretta', 'A'),
         Q('luminous_intensity', 'Intensità luminosa', 'mcd'), Q('wavelength', 'Lunghezza d\'onda', 'nm'),
-        EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', [...FOOTPRINT, '2835', '3528', '5050', '3 mm', '5 mm', '10 mm']) ] },
+        Q('viewing_angle', 'Angolo di visione', '°'), EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', [...FOOTPRINT, '2835', '3528', '5050', '3 mm', '5 mm', '10 mm']) ] },
       { slug: 'bjts', name: 'Transistor BJT', codePrefix: 'Q', fields: [
         EN('type', 'Tipo', ['NPN', 'PNP'], true), Q('vceo', 'VCEO', 'V'), Q('ic', 'Corrente IC', 'A'),
         NU('hfe', 'hFE'), Q('ft', 'Freq. transizione', 'Hz'), Q('power', 'Potenza', 'W'), ST('package', 'Package') ] },
@@ -166,7 +167,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'buck_converters', name: 'Convertitori Buck (Step-Down)', codePrefix: 'U', fields: [
         Q('vin_min', 'Vin min', 'V'), Q('vin_max', 'Vin max', 'V'), Q('vout', 'Vout', 'V'), Q('iout', 'Iout', 'A'),
         Q('efficiency', 'Efficienza', '%'), Q('fsw', 'Freq. switching', 'Hz'), BO('enable', 'Enable'),
-        BO('feedback', 'Feedback'), ST('package', 'Package') ] },
+        BO('feedback', 'Feedback'), BO('adjustable', 'Uscita regolabile'), EN('mount', 'Montaggio', MOUNT), ST('package', 'Package') ] },
       { slug: 'boost_converters', name: 'Convertitori Boost (Step-Up)', codePrefix: 'U', fields: [
         Q('vin_min', 'Vin min', 'V'), Q('vin_max', 'Vin max', 'V'), Q('vout', 'Vout', 'V'), Q('iout', 'Iout', 'A'),
         Q('efficiency', 'Efficienza', '%'), Q('fsw', 'Freq. switching', 'Hz'), ST('package', 'Package') ] },
@@ -199,7 +200,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'connectors', name: 'Connettori', codePrefix: 'J', fields: [
         ST('type', 'Tipo'), NU('pins', 'Numero pin'), ST('pitch', 'Passo'), EN('mount', 'Montaggio', MOUNT),
         EN('gender', 'Genere', ['Maschio', 'Femmina']), Q('current_rating', 'Corrente nominale', 'A'),
-        Q('voltage_rating', 'Tensione nominale', 'V') ] },
+        Q('voltage_rating', 'Tensione nominale', 'V'), ST('wire_range', 'Sezione cavo') ] },
       { slug: 'terminal_blocks', name: 'Morsettiere', codePrefix: 'X', fields: [
         NU('positions', 'Posizioni'), ST('pitch', 'Passo'), Q('current_rating', 'Corrente nominale', 'A'),
         Q('voltage_rating', 'Tensione nominale', 'V'), ST('wire_gauge', 'Sezione cavo'), EN('mount', 'Montaggio', MOUNT) ] },
@@ -223,8 +224,9 @@ export const TAXONOMY: TaxonomyGroup[] = [
         ...SUPPLY, ST('range', 'Range'), ST('accuracy', 'Accuratezza') ] },
       { slug: 'wireless_modules', name: 'Moduli wireless', codePrefix: 'MOD', fields: [
         EN('protocol', 'Protocollo', ['WiFi', 'Bluetooth', 'BLE', 'LoRa', 'Zigbee', 'NRF24', 'Sub-GHz', 'RFID/NFC']),
-        Q('frequency', 'Frequenza', 'Hz'), EN('interface', 'Interfaccia', ['UART', 'SPI', 'I2C', 'USB']),
-        ...SUPPLY, ST('tx_power', 'Potenza TX') ] },
+        Q('frequency', 'Frequenza', 'Hz'), Q('frequency_min', 'Frequenza min', 'Hz'), Q('frequency_max', 'Frequenza max', 'Hz'),
+        EN('interface', 'Interfaccia', ['UART', 'SPI', 'I2C', 'USB']),
+        ...SUPPLY, ST('tx_power', 'Potenza TX'), ST('antenna_connector', 'Connettore antenna') ] },
       { slug: 'gps_gsm_modules', name: 'Moduli GPS/GSM', codePrefix: 'MOD', fields: [
         EN('type', 'Tipo', ['GPS', 'GSM', 'GPRS', 'LTE', 'NB-IoT', 'GNSS']),
         EN('interface', 'Interfaccia', ['UART', 'USB', 'SPI']), ...SUPPLY ] },
@@ -256,7 +258,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
     name: 'Commutazione e protezione',
     categories: [
       { slug: 'relays', name: 'Relè', codePrefix: 'K', fields: [
-        Q('coil_voltage', 'Tensione bobina', 'V'), Q('contact_current', 'Corrente contatti', 'A'),
+        Q('coil_voltage', 'Tensione bobina', 'V'), EN('coil_type', 'Alimentazione bobina', ['AC', 'DC']), Q('contact_current', 'Corrente contatti', 'A'),
         Q('contact_voltage', 'Tensione contatti', 'V'), EN('contacts', 'Contatti', ['SPST', 'SPDT', 'DPST', 'DPDT', '3PDT', '4PDT']),
         EN('type', 'Tipo', ['Meccanico', 'SSR']), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'switches', name: 'Interruttori', codePrefix: 'S', fields: [
@@ -273,6 +275,10 @@ export const TAXONOMY: TaxonomyGroup[] = [
         Q('current_rating', 'Corrente nominale', 'A'), Q('voltage_rating', 'Tensione nominale', 'V'),
         EN('type', 'Tipo', ['Rapido', 'Ritardato', 'PTC resettabile']),
         EN('form_factor', 'Formato', ['5x20 mm', '6.3x32 mm', 'Lama', 'SMD', 'Radiale']), EN('mount', 'Montaggio', MOUNT) ] },
+      { slug: 'fuse_holders', name: 'Portafusibili', codePrefix: 'FH', fields: [
+        EN('form_factor', 'Formato fusibile', ['5x20 mm', '6.3x32 mm', '10x38 mm', 'Lama']),
+        Q('current_rating', 'Corrente nominale', 'A'), Q('voltage_rating', 'Tensione nominale', 'V'),
+        EN('mounting', 'Montaggio', ['SMD', 'THT', 'A pannello', 'Volante', 'Guida DIN']) ] },
     ],
   },
   {

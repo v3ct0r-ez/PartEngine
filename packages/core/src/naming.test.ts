@@ -153,6 +153,7 @@ describe('different parts of the default categories get different codes', () => 
     ['displays', { resolution: '128x64' }, { resolution: '128x32' }],
     ['fans', { size: '40x40x10' }, { size: '60x60x15' }],
     ['ic_sockets', { type: 'DIP', pins: 28, width: '7.62' }, { type: 'DIP', pins: 28, width: '15.24' }],
+    ['fuse_holders', { form_factor: '5x20 mm', mounting: 'THT' }, { form_factor: '5x20 mm', mounting: 'A pannello' }],
     ['battery_holders', { form_factor: '18650', mounting: 'SMD' }, { form_factor: '18650', mounting: 'Con fili' }],
     ['breakout_modules', { chip: 'BME280' }, { chip: 'BMP280' }],
     ['encoders', { pulses_per_rev: 20 }, { pulses_per_rev: 24 }],
@@ -160,6 +161,16 @@ describe('different parts of the default categories get different codes', () => 
     ['batteries', { capacity: '2000mAh', form_factor: '18650' }, { capacity: '2000mAh', form_factor: '21700' }],
   ])('%s %o / %o', (slug, a, b) => {
     expect(named(slug, a).code).not.toBe(named(slug, b).code);
+  });
+  it('secondary parameters added later leave the codes already printed as they are', () => {
+    const same = (slug: string, base: Record<string, unknown>, extra: Record<string, unknown>) =>
+      expect(named(slug, { ...base, ...extra }), slug).toEqual(named(slug, base));
+    same('capacitors', { capacitance: '220u', voltage: '10' }, { case_size: '6.3x5.4 mm' });
+    same('leds', { color: 'Verde', vf: '3.3' }, { viewing_angle: '120°' });
+    same('buck_converters', { vout: '5' }, { adjustable: false, mount: 'SMD' });
+    same('connectors', { type: 'A Vite', pins: 2 }, { wire_range: '14-26 AWG' });
+    same('wireless_modules', { protocol: 'LoRa', frequency: '930M' }, { frequency_min: '803M', frequency_max: '930M', antenna_connector: 'IPEX' });
+    same('relays', { coil_voltage: '230' }, { coil_type: 'AC' });
   });
   it('reads naturally', () => {
     expect(named('screws', { thread: 'M3', length: '10 mm', head: 'Svasata', material: 'Inox' }).name).toMatch(/M3 10 mm Svasata Inox$/);

@@ -18,6 +18,11 @@ All notable changes to PartEngine are documented here. Versions follow
   raccolti per ubicazione, con la freccetta per aprirla. Si può scrivere o scansionare il codice.
 - **Nuovo componente**: dopo il salvataggio si apre subito la sua scheda, con il cursore sulla quantità
   da caricare, senza doverlo cercare nell'elenco.
+- **Nuova categoria Portafusibili**, separata dai fusibili.
+- **Nuovi parametri**: dimensioni (condensatori), angolo di visione (LED), bobina AC o DC (relè),
+  frequenza minima e massima e connettore dell'antenna (moduli wireless), uscita regolabile e
+  montaggio (convertitori Buck), sezione del cavo (connettori). Arrivano anche nei magazzini già in
+  uso, senza toccare i dati, e non entrano nel codice: le etichette già stampate restano valide.
 - **Ricerca componenti**: la X a destra (o il tasto Esc) cancella il testo e mostra di nuovo tutto.
 
 ### Correzioni

@@ -6,7 +6,9 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { describeDb, makeCtx, type Ctx } from './helpers';
 
 const read = (...p: string[]) => readFileSync(path.join(__dirname, ...p), 'utf8');
-const MIGRATION = read('..', 'prisma', 'migrations', '20261228000000_default_parameters', 'migration.sql');
+const migration = (name: string) => read('..', 'prisma', 'migrations', name, 'migration.sql');
+const MIGRATION = migration('20261228000000_default_parameters');
+const MORE = migration('20261229000000_more_parameters'); // 1.0.4
 /** The parameters 1.0.0 and 1.0.1 shipped with. */
 const OLD = JSON.parse(read('fixtures', 'parameters-1.0.1.json')) as { slug: string; fields: FieldTemplate[] }[];
 
@@ -61,6 +63,7 @@ describeDb('default parameters after an update', () => {
   it('an untouched warehouse ends up exactly like a new one', async () => {
     await onOldWarehouse(async (tx) => {
       await tx.$executeRawUnsafe(MIGRATION);
+      await tx.$executeRawUnsafe(MORE);
       for (const leaf of taxonomyLeaves()) {
         // Categories added after 1.0.2 come from taxonomy.ts, not from here.
         if (!OLD.some((o) => o.slug === leaf.slug)) continue;
@@ -71,7 +74,27 @@ describeDb('default parameters after an update', () => {
       }
       const once = await tx.categoryField.findMany({ orderBy: { id: 'asc' } });
       await tx.$executeRawUnsafe(MIGRATION);
+      await tx.$executeRawUnsafe(MORE);
       expect(await tx.categoryField.findMany({ orderBy: { id: 'asc' } })).toEqual(once);
+    });
+  });
+
+  it('1.0.4 only adds: parts and own changes stay as they are', async () => {
+    await onOldWarehouse(async (tx) => {
+      await tx.$executeRawUnsafe(MIGRATION);
+      const relay = await part(tx, 'relays', { coil_voltage: '230V' }, { coil_voltage: { numeric: 230 } });
+      const { categoryId } = await field(tx, 'leds', 'vf');
+      await tx.categoryField.create({ data: { categoryId, key: 'viewing_angle', label: 'Il mio angolo', type: 'STRING', sortOrder: 99 } });
+      await tx.categoryField.delete({ where: { id: (await field(tx, 'connectors', 'gender')).id } });
+      const before = await tx.component.findUniqueOrThrow({ where: { id: relay }, include: { parameterValues: true } });
+      await tx.$executeRawUnsafe(MORE);
+
+      expect(await tx.component.findUniqueOrThrow({ where: { id: relay }, include: { parameterValues: true } })).toEqual(before);
+      expect((await keysOf(tx, 'relays')).slice(0, 2)).toEqual(['coil_voltage', 'coil_type']);
+      expect((await field(tx, 'leds', 'viewing_angle')).label).toBe('Il mio angolo');
+      expect(await keysOf(tx, 'connectors')).toEqual([
+        'type', 'pins', 'pitch', 'mount', 'current_rating', 'voltage_rating', 'wire_range',
+      ]);
     });
   });
 

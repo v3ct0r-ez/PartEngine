@@ -73,7 +73,7 @@ const UNIT_ALIASES: Record<string, Record<string, number>> = {
 };
 
 /** Units that don't take an SI prefix: 0.5% is not "500m%". */
-const PLAIN_UNITS = new Set(['%', 'ppm', 'ppm/°C', '°C', 'K', 'dB', 'dBm', 'dBi', 'rpm', 'giri', 'bit']);
+const PLAIN_UNITS = new Set(['%', 'ppm', 'ppm/°C', '°C', '°', 'K', 'dB', 'dBm', 'dBi', 'rpm', 'giri', 'bit']);
 const PREFIXED_UNIT_RE = /^([pnuµμmkMG])(Hz|Ω|ohm|F|H|V|A|W|S|m|s|g|cd|Ah|Wh|B|C|N|J|Pa|bit\/s)$/;
 
 /** "mcd" → { mult: 1e-3, base: "cd" }; null if the unit has no prefix of its own. */

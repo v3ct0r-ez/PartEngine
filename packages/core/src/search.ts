@@ -110,6 +110,8 @@ const CATEGORY_KEYWORDS: Record<string, string> = {
   rtc: 'timers_rtc',
   orologio: 'timers_rtc',
   portabatteria: 'battery_holders',
+  portafusibile: 'fuse_holders',
+  portafusibili: 'fuse_holders',
   zoccolo: 'ic_sockets',
   antenna: 'antennas',
   encoder: 'encoders',
