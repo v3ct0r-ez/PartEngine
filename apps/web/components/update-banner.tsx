@@ -41,7 +41,11 @@ function DesktopUpdate() {
   // latestVersion is only known once an update was found, so a failed routine
   // check (e.g. offline) stays silent and only a failed download is reported.
   const relevant =
-    phase === 'available' || phase === 'downloading' || phase === 'downloaded' || (phase === 'error' && !!version);
+    phase === 'available' ||
+    phase === 'downloading' ||
+    phase === 'downloaded' ||
+    // Checking again while an update is already on offer: keep the card in place.
+    ((phase === 'error' || phase === 'checking') && !!version);
   useEffect(() => setVersion(relevant ? version : null), [relevant, version, setVersion]);
   // Something new to say (download finished or failed): show the card again.
   useEffect(() => {

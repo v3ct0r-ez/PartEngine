@@ -115,6 +115,8 @@ Flow (same notify + one-click model as the rest of PartEngine):
                                                          app restarts on new version
 ```
 
+- A check runs 8 s after startup; **Impostazioni → Verifica aggiornamenti** runs one on demand
+  (ignored while an update is downloading or ready to install).
 - State + events are bridged to the renderer over IPC (`preload.ts` → `window.partengine.updater`).
 - The web `UpdateBanner` detects `window.partengine?.isDesktop` and drives the updater bridge
   on desktop, or the server-side `/updates/apply` endpoint on web — one component, both modes.

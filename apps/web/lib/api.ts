@@ -379,6 +379,11 @@ export function getUpdateStatus() {
   return request<UpdateInfo>('/updates/status');
 }
 
+/** Asks GitHub right now instead of returning the cached status. */
+export function checkForUpdates() {
+  return request<UpdateInfo>('/updates/check');
+}
+
 export function applyUpdate() {
   return request<{ started: boolean; targetVersion: string | null }>('/updates/apply', {
     method: 'POST',

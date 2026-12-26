@@ -31,6 +31,8 @@ export interface UpdaterState {
   transferred: number;
   total: number;
   error: string | null;
+  /** When the feed last answered (ISO); failed checks do not count. */
+  checkedAt: string | null;
 }
 
 export class UpdaterManager {
@@ -43,7 +45,9 @@ export class UpdaterManager {
     transferred: 0,
     total: 0,
     error: null,
+    checkedAt: null,
   };
+  private checking?: Promise<UpdaterState>;
 
   constructor(private readonly getWindow: () => BrowserWindow | undefined) {}
 
@@ -63,9 +67,10 @@ export class UpdaterManager {
         phase: 'available',
         latestVersion: info.version,
         releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : null,
+        checkedAt: new Date().toISOString(),
       }),
     );
-    autoUpdater.on('update-not-available', () => this.set({ phase: 'not-available' }));
+    autoUpdater.on('update-not-available', () => this.upToDate());
     autoUpdater.on('download-progress', (p) =>
       this.set({
         phase: 'downloading',
@@ -78,16 +83,9 @@ export class UpdaterManager {
       this.set({ phase: 'downloaded', latestVersion: info.version, percent: 100 }),
     );
     autoUpdater.on('error', (err) => {
-      const msg = err?.message ?? String(err);
-      // No published release yet (or private repo without a token) → 404 on the
-      // releases feed, or "No published versions on GitHub" when the repo has no
-      // releases at all. Either way it's "nothing to update to", not a real error.
-      if (/404|No published versions/i.test(msg)) {
-        log('[updater] no published release yet — nothing to update');
-        this.set({ phase: 'not-available', error: null });
-        return;
-      }
-      this.set({ phase: 'error', error: msg });
+      // A failed check also rejects checkForUpdates(): runCheck() handles it.
+      if (this.checking) return;
+      this.set({ phase: 'error', error: err?.message ?? String(err) });
     });
 
     // IPC surface consumed by the renderer (web UI) via the preload bridge.
@@ -100,25 +98,53 @@ export class UpdaterManager {
     if (isPackaged) setTimeout(() => void this.check(isPackaged), 8_000);
   }
 
-  async check(isPackaged: boolean): Promise<UpdaterState> {
+  /** Automatic check at startup and the "Verifica aggiornamenti" button. */
+  check(isPackaged: boolean): Promise<UpdaterState> {
+    // Checking again would throw away a download in progress or ready to install.
+    if (this.state.phase === 'downloading' || this.state.phase === 'downloaded') {
+      return Promise.resolve(this.state);
+    }
+    this.checking ??= this.runCheck(isPackaged).finally(() => (this.checking = undefined));
+    return this.checking;
+  }
+
+  private async runCheck(isPackaged: boolean): Promise<UpdaterState> {
     if (!isPackaged) {
       // electron-updater requires a packaged app; in dev we no-op cleanly.
-      this.set({ phase: 'not-available', error: null });
+      this.upToDate();
       return this.state;
     }
+    const before = this.state;
     try {
       await autoUpdater.checkForUpdates();
     } catch (err) {
       const msg = (err as Error).message;
-      // checkForUpdates() rejects with the same "no releases" condition that the
-      // 'error' event reports; keep it benign so the banner shows "up to date".
-      if (/404|No published versions/i.test(msg)) this.set({ phase: 'not-available', error: null });
-      else this.set({ phase: 'error', error: msg });
+      // No published release yet (or private repo without a token) → 404 on the
+      // releases feed, or "No published versions on GitHub" when the repo has no
+      // releases at all. Either way it's "nothing to update to", not a real error.
+      if (/404|No published versions/i.test(msg)) {
+        log('[updater] no published release yet — nothing to update');
+        this.upToDate();
+      } else {
+        // An update found earlier is still there: keep offering it.
+        this.set({ phase: before.latestVersion ? before.phase : 'error', error: msg });
+      }
     }
     return this.state;
   }
 
+  private upToDate() {
+    this.set({
+      phase: 'not-available',
+      latestVersion: null,
+      releaseNotes: null,
+      error: null,
+      checkedAt: new Date().toISOString(),
+    });
+  }
+
   async download(): Promise<UpdaterState> {
+    await this.checking; // its result must not overwrite the download state
     try {
       this.set({ phase: 'downloading', percent: 0, transferred: 0, total: 0, error: null });
       await autoUpdater.downloadUpdate();

@@ -8,6 +8,8 @@ All notable changes to PartEngine are documented here. Versions follow
 ### Novità
 - **Avviso di aggiornamento** rinnovato: mostra le novità della versione, l'avanzamento del download
   in MB e si può rimandare con "Più tardi" (si riapre dall'etichetta in basso a sinistra).
+- **Verifica aggiornamenti**: nuovo pulsante in Impostazioni per controllare subito, oltre al
+  controllo automatico.
 
 ### Correzioni
 - Se il download di un aggiornamento fallisce, l'app lo segnala e permette di riprovare: prima

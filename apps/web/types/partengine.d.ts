@@ -11,6 +11,8 @@ export interface DesktopUpdaterState {
   transferred?: number;
   total?: number;
   error: string | null;
+  /** ISO time of the last successful check. */
+  checkedAt?: string | null;
 }
 
 export interface DesktopSettings {

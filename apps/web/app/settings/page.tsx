@@ -1,5 +1,6 @@
 'use client';
 
+import { UpdateSettings } from '@/components/update-settings';
 import type { DesktopPrinter, DesktopSettings } from '@/types/partengine';
 import { useEffect, useState } from 'react';
 
@@ -22,8 +23,9 @@ export default function SettingsPage() {
   if (isDesktop === null) return null;
   if (!isDesktop) {
     return (
-      <div className="space-y-2">
+      <div className="max-w-3xl space-y-6">
         <h1 className="text-2xl font-bold">Impostazioni</h1>
+        <UpdateSettings />
         <p className="text-sm text-muted-foreground">
           La scelta dei percorsi (dati, allegati, backup) è disponibile solo nell'app desktop.
         </p>
@@ -61,6 +63,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-bold">Impostazioni</h1>
+      <UpdateSettings />
       <p className="text-sm text-muted-foreground">Le modifiche ai percorsi richiedono il riavvio dell'app.</p>
 
       <div className="space-y-4">
