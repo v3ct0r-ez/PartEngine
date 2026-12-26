@@ -1,6 +1,5 @@
 'use client';
 
-import { playSound } from '@/lib/sound';
 import type { WarehouseFileResult } from '@/types/partengine';
 import { useMutation } from '@tanstack/react-query';
 
@@ -31,7 +30,6 @@ export function WarehouseFileSettings() {
   const exporting = useMutation({
     meta: { inlineError: true },
     mutationFn: () => run(window.partengine!.warehouse!.export),
-    onSuccess: (r) => { if (r) playSound('success'); },
   });
   const importing = useWarehouseImport();
   if (!window.partengine?.warehouse) return null;

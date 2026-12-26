@@ -1,5 +1,6 @@
 'use client';
 
+import { playSound } from '@/lib/sound';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 const FOCUSABLE =
@@ -34,6 +35,8 @@ export function Modal({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  useEffect(() => playSound('open'), []);
+
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const node = ref.current;
@@ -48,6 +51,7 @@ export function Modal({
         const dialogs = document.querySelectorAll('[role="dialog"]');
         if (dialogs[dialogs.length - 1] !== node) return;
         e.stopPropagation();
+        playSound('close');
         onCloseRef.current();
         return;
       }
@@ -78,7 +82,9 @@ export function Modal({
       // m-0: a parent's space-y-* would shift the backdrop down.
       className={`fixed inset-0 !m-0 ${z} flex items-center justify-center bg-black/40 p-4`}
       onMouseDown={(e) => {
-        if (dismissOnBackdrop && e.target === e.currentTarget) onClose();
+        if (!dismissOnBackdrop || e.target !== e.currentTarget) return;
+        playSound('close');
+        onClose();
       }}
     >
       <div
@@ -95,6 +101,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Chiudi"
+            data-sound="close"
             className="-mr-2 -mt-1 rounded px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             ✕

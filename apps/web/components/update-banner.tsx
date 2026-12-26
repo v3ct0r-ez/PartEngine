@@ -114,6 +114,7 @@ function WebUpdate() {
     retry: false,
   });
   const apply = useMutation({
+    meta: { silent: true },
     mutationFn: applyUpdate,
     onError: (e) => toast((e as Error).message, 'error'),
   });
@@ -234,7 +235,7 @@ function UpdateCard({
                 )
               )}
               {dismissable && (
-                <button type="button" onClick={dismiss} className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted">
+                <button type="button" onClick={dismiss} data-sound="close" className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted">
                   Più tardi
                 </button>
               )}

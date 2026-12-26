@@ -230,7 +230,7 @@ function NewCountModal({ onClose, onCreated }: { onClose: () => void; onCreated:
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className={ui.btnSecondary} onClick={onClose}>
+          <button type="button" className={ui.btnSecondary} onClick={onClose} data-sound="close">
             Chiudi
           </button>
           <button type="submit" className={ui.btnPrimary} disabled={!wh || create.isPending}>
@@ -259,6 +259,7 @@ function CountDetail({ id, canCount, canApply }: { id: string; canCount: boolean
   };
 
   const save = useMutation({
+    meta: { silent: true }, // one per line, while typing
     mutationFn: (v: { lineId: string; counted: number | null }) => setStockCountLines(id, [v]),
     onSuccess: refresh,
     onError: (e) => {
@@ -810,7 +811,7 @@ function ApplyModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className={ui.btnSecondary} onClick={onClose}>
+          <button type="button" className={ui.btnSecondary} onClick={onClose} data-sound="close">
             Indietro
           </button>
           <button type="button" className={ui.btnPrimary} disabled={apply.isPending} onClick={() => apply.mutate()}>

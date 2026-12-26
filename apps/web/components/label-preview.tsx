@@ -2,6 +2,7 @@
 
 import { buildLabelHtml, printLabelHtml, type LabelSpec } from '@/lib/label';
 import { Modal } from '@/components/modal';
+import { playSound } from '@/lib/sound';
 import { usePrefs } from '@/lib/preferences';
 import { useEffect, useState } from 'react';
 
@@ -44,9 +45,9 @@ export function LabelPreviewModal({ spec, onClose }: { spec: LabelSpec; onClose:
           )}
         </div>
         <div className="flex justify-center gap-2">
-          <button onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Chiudi</button>
+          <button onClick={onClose} data-sound="close" className="rounded-md border border-border px-4 py-2 text-sm">Chiudi</button>
           <button
-            onClick={() => { if (html) printLabelHtml(html, label); }}
+            onClick={() => { if (html) { playSound('print'); printLabelHtml(html, label); } }}
             disabled={!html}
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
           >

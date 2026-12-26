@@ -20,6 +20,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
             if (mutation.options.onError || mutation.meta?.inlineError) return;
             toast((error as Error)?.message || 'Operazione non riuscita', 'error');
           },
+          // Nor succeed silently (after onSuccess, whose own sound wins), except
+          // what the user doesn't wait for (meta.silent) or cancelled (null).
+          onSettled: (data, error, _vars, _ctx, mutation) => {
+            if (!error && data !== null && !mutation.meta?.silent) playSound('success');
+          },
         }),
       }),
   );

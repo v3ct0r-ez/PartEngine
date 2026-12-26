@@ -117,7 +117,7 @@ function EditModal({ manufacturer, onClose, onSaved }: { manufacturer: Manufactu
         <input className={`${inp} w-full`} placeholder="Nome" aria-label="Nome" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         <input className={`${inp} w-full`} placeholder="Sito web" aria-label="Sito web" value={website} onChange={(e) => setWebsite(e.target.value)} />
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
+          <button type="button" onClick={onClose} data-sound="close" className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!name || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{save.isPending ? '…' : 'Salva'}</button>
         </div>
       </form>

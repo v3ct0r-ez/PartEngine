@@ -90,6 +90,7 @@ export function DialogHost() {
           <div
             key={t.id}
             onClick={() => dismiss(t.id)}
+            data-sound="close"
             className={`pointer-events-auto cursor-pointer rounded-lg border px-4 py-2 text-sm shadow-lg ${
               t.kind === 'error'
                 ? 'border-red-300 bg-red-50 text-red-800'
@@ -131,11 +132,13 @@ function PromptForm({
 
   // Escape cancels; for a confirm the focus starts on the confirm button so the
   // keyboard flow is Enter = yes, Esc = no.
+  useEffect(() => playSound('open'), []);
   useEffect(() => {
     if (!isPrompt) confirmRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        playSound('close');
         onDone(isPrompt ? null : false);
       }
     };
@@ -144,9 +147,12 @@ function PromptForm({
   }, [isPrompt, onDone]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => onDone(isPrompt ? null : false)}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={(e) => {
+      if (e.target !== e.currentTarget) return;
+      playSound('close');
+      onDone(isPrompt ? null : false);
+    }}>
       <form
-        onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
           onDone(isPrompt ? value : true);
@@ -169,6 +175,7 @@ function PromptForm({
         <div className="flex justify-end gap-2">
           <button
             type="button"
+            data-sound="close"
             onClick={() => onDone(isPrompt ? null : false)}
             className="rounded-md border border-border px-4 py-2 text-sm"
           >

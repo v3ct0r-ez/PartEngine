@@ -164,7 +164,7 @@ function EditModal({ supplier, onClose, onSaved }: { supplier: Supplier; onClose
           <textarea className={`${inp} w-full`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
+          <button type="button" onClick={onClose} data-sound="close" className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!name || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{save.isPending ? '…' : 'Salva'}</button>
         </div>
       </form>

@@ -135,7 +135,7 @@ export default function PreferencesPage() {
   );
 }
 
-/** UI sound settings: on/off, style, volume, menu clicks, and a preview of every sound. */
+/** UI sound settings: on/off, style, volume, interface sounds, and a preview of every sound. */
 function SoundSection() {
   const prefs = usePrefs();
   const update = useUpdatePrefs();
@@ -143,7 +143,8 @@ function SoundSection() {
   useEffect(() => { setVol(prefs.soundVolume); }, [prefs.soundVolume]);
 
   return (
-    <section className={card}>
+    // Every control here plays what it sets.
+    <section className={card} data-sound="none">
       <h2 className="font-semibold">Suoni</h2>
       <label className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Suoni interfaccia</span>
@@ -181,7 +182,7 @@ function SoundSection() {
       )}
       {prefs.soundEnabled && (
         <label className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-muted-foreground">Clic quando cambi pagina o scheda</span>
+          <span className="text-muted-foreground">Clic, aperture e chiusure</span>
           <input type="checkbox" checked={prefs.soundClicks} className="h-4 w-4"
             onChange={(e) => {
               update.mutate({ soundClicks: e.target.checked });

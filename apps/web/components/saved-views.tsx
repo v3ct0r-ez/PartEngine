@@ -8,6 +8,7 @@ import {
   type SavedView,
 } from '@/lib/api';
 import { confirmDialog, promptDialog, toast } from '@/components/ui-dialogs';
+import { playSound } from '@/lib/sound';
 import { useUiStore } from '@/lib/store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -35,7 +36,7 @@ export function SavedViews({ scope = 'components' }: { scope?: string }) {
   });
   const del = useMutation({
     mutationFn: (id: string) => deleteSavedView(id),
-    onSuccess: refresh,
+    onSuccess: () => { playSound('remove'); refresh(); },
     onError: (e) => toast((e as Error).message, 'error'),
   });
 

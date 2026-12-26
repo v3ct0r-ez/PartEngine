@@ -2,6 +2,7 @@
 
 import { UpdateSettings } from '@/components/update-settings';
 import { WarehouseFileSettings } from '@/components/warehouse-file';
+import { playSound } from '@/lib/sound';
 import type { DesktopPrinter, DesktopSettings } from '@/types/partengine';
 import { useEffect, useState } from 'react';
 
@@ -135,7 +136,10 @@ export default function SettingsPage() {
                   onClick={async () => {
                     setRestoreError(null);
                     const r = await b.restoreBackup!(bk.name);
-                    if (!r.ok && !r.cancelled) setRestoreError(r.error ?? 'Ripristino non riuscito');
+                    if (!r.ok && !r.cancelled) {
+                      playSound('error');
+                      setRestoreError(r.error ?? 'Ripristino non riuscito');
+                    }
                   }}
                   className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-muted"
                 >

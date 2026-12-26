@@ -16,6 +16,9 @@ All notable changes to PartEngine are documented here. Versions follow
 - **Trasformatori**: dieci parametri in più, per descrivere anche quelli SMD e a impulsi: tipo, corrente
   del primario, induttanza con la sua tolleranza, induttanza dispersa, resistenza di primario e
   secondario, frequenza di lavoro, montaggio e formato. I dati già inseriti restano come sono.
+- **Suoni su ogni interazione**: nuovi suoni per la stampa delle etichette e per la chiusura delle
+  finestre, e nessun pulsante, elenco, casella o salvataggio resta muto. Clic, aperture e chiusure si
+  disattivano insieme in Preferenze, dove si possono anche ascoltare.
 
 ### Correzioni
 - **Caselle di spunta**: cambiano solo cliccando dentro il quadratino. Prima bastava un clic sulla

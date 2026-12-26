@@ -21,9 +21,9 @@ export function LocationContentsPanel({ code, onClose }: { code: string; onClose
       {error && <p className="text-sm text-red-500">{(error as Error).message}</p>}
       {data?.length === 0 && <p className="text-sm text-muted-foreground">Nessuna ubicazione con codice {code}.</p>}
       {data?.map((location, i) => (
-        <Contents key={location.id} location={location} action={i === 0 ? <button onClick={onClose} className={ui.btn}>Chiudi</button> : null} />
+        <Contents key={location.id} location={location} action={i === 0 ? <button onClick={onClose} data-sound="close" className={ui.btn}>Chiudi</button> : null} />
       ))}
-      {data?.length === 0 || error ? <button onClick={onClose} className={ui.btn}>Chiudi</button> : null}
+      {data?.length === 0 || error ? <button onClick={onClose} data-sound="close" className={ui.btn}>Chiudi</button> : null}
     </section>
   );
 }

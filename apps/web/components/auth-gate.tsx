@@ -3,6 +3,7 @@
 import { LogoMark } from '@/components/logo';
 import { ImportOnSetup } from '@/components/warehouse-file';
 import { getAuthStatus, getMe, getToken, login, setupAdmin } from '@/lib/api';
+import { playSound } from '@/lib/sound';
 import { useEffect, useState } from 'react';
 
 type Phase = 'loading' | 'setup' | 'login' | 'authed';
@@ -103,14 +104,17 @@ function SetupForm({ onDone }: { onDone: () => void }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (password !== confirm) return setError('Le password non coincidono');
-    if (password.length < 8) return setError('La password deve avere almeno 8 caratteri');
+    const invalid = password !== confirm ? 'Le password non coincidono'
+      : password.length < 8 ? 'La password deve avere almeno 8 caratteri' : null;
+    if (invalid) { playSound('error'); return setError(invalid); }
     setBusy(true);
     setError(null);
     try {
       await setupAdmin(email.trim(), fullName.trim(), password);
+      playSound('success');
       onDone();
     } catch (err) {
+      playSound('error');
       setError((err as Error).message);
     } finally {
       setBusy(false);
@@ -148,8 +152,10 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
     setError(null);
     try {
       await login(email, password);
+      playSound('success');
       onSuccess();
     } catch (err) {
+      playSound('error');
       setError((err as Error).message);
     } finally {
       setBusy(false);

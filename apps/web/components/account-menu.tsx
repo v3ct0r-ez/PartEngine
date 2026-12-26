@@ -4,6 +4,7 @@ import { Modal } from '@/components/modal';
 import { changeMyPassword, getMe, logout, type ThemePref } from '@/lib/api';
 import { useTheme } from '@/components/theme';
 import { useQuery } from '@tanstack/react-query';
+import { playSound } from '@/lib/sound';
 import { useDismiss } from '@/lib/hooks';
 import { useCallback, useRef, useState } from 'react';
 
@@ -63,13 +64,15 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (next !== confirm) return setError('Le nuove password non coincidono');
-    if (next.length < 8) return setError('Minimo 8 caratteri');
+    const invalid = next !== confirm ? 'Le nuove password non coincidono' : next.length < 8 ? 'Minimo 8 caratteri' : null;
+    if (invalid) { playSound('error'); return setError(invalid); }
     setBusy(true); setError(null);
     try {
       await changeMyPassword(current, next);
+      playSound('success');
       setDone(true);
     } catch (err) {
+      playSound('error');
       setError((err as Error).message);
     } finally {
       setBusy(false);
@@ -82,7 +85,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         {done ? (
           <>
             <p className="text-sm text-green-600">Password aggiornata.</p>
-            <button type="button" onClick={onClose} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Chiudi</button>
+            <button type="button" onClick={onClose} data-sound="close" className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Chiudi</button>
           </>
         ) : (
           <>
@@ -91,7 +94,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             <input className={fld} type="password" placeholder="Conferma nuova password" aria-label="Conferma nuova password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
             {error && <p className="text-sm text-red-500">{error}</p>}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
+              <button type="button" onClick={onClose} data-sound="close" className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
               <button type="submit" disabled={busy || !current || !next} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{busy ? '…' : 'Aggiorna'}</button>
             </div>
           </>

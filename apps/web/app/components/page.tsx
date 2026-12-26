@@ -82,12 +82,10 @@ function ComponentsPage() {
   const [createdId, setCreatedId] = useState<string | null>(null);
 
   function openNew() {
-    playSound('click');
     setEditing(null);
     setEditorOpen(true);
   }
   function openEdit(c: ComponentRow) {
-    playSound('click');
     setEditing(c);
     setEditorOpen(true);
   }
@@ -170,7 +168,7 @@ function ComponentsPage() {
   if (selected) {
     return (
       <div className="space-y-4">
-        <button onClick={() => setSelected(null)} className="text-sm text-primary hover:underline">
+        <button onClick={() => setSelected(null)} data-sound="close" className="text-sm text-primary hover:underline">
           ← Torna all'elenco
         </button>
         <div className="flex items-center justify-between">
@@ -202,7 +200,7 @@ function ComponentsPage() {
           ] as const).map(([k, label]) => (
             <button
               key={k}
-              onClick={() => { if (tab !== k) playSound('click'); setTab(k); }}
+              onClick={() => setTab(k)}
               className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
                 tab === k
                   ? 'border-primary text-primary'

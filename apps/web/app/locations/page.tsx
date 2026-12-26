@@ -152,6 +152,7 @@ function LocationsPage() {
   // Single-site is the common case: auto-provision one warehouse so the user
   // never has to think about it, and keep multi-warehouse as an advanced option.
   const createDefault = useMutation({
+    meta: { silent: true }, // by itself, at the first start
     mutationFn: () => createWarehouse({ code: 'WH1', name: 'Magazzino principale' }),
     onSuccess: (w) => { refreshWarehouses(); setSelectedId(w.id); },
   });
@@ -203,7 +204,7 @@ function LocationsPage() {
                 <button onClick={() => setWhModal({ mode: 'create' })} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">+ Nuovo</button>
               )}
               {count <= 1 && (
-                <button onClick={() => setAdvanced(false)} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">Nascondi</button>
+                <button onClick={() => setAdvanced(false)} data-sound="close" className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">Nascondi</button>
               )}
             </div>
           </div>
@@ -238,7 +239,7 @@ function LocationsPage() {
             </h2>
             <div className="flex items-center gap-2">
               {withSlots.length > 1 && (
-                <button onClick={() => { playSound('click'); slots.set(withSlots, !allOpen); }} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+                <button onClick={() => slots.set(withSlots, !allOpen)} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
                   {allOpen ? 'Chiudi tutti' : 'Apri tutti'}
                 </button>
               )}
@@ -265,7 +266,7 @@ function LocationsPage() {
                   node={n}
                   depth={0}
                   open={slots.open.has(n.id)}
-                  onToggle={() => { playSound('click'); slots.set([n.id], !slots.open.has(n.id)); }}
+                  onToggle={() => slots.set([n.id], !slots.open.has(n.id))}
                   canWrite={canWrite}
                   onContents={showContents}
                   onAddSlot={(parent) => setLocModal({ mode: 'create-slot', parent })}
@@ -437,7 +438,7 @@ function WarehouseModal({
           <input className={`${inp} w-full`} value={address ?? ''} onChange={(e) => setAddress(e.target.value)} />
         </Field>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
+          <button type="button" onClick={onClose} data-sound="close" className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!code || !name || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
             {save.isPending ? '…' : 'Salva'}
           </button>
@@ -558,7 +559,7 @@ function LocationModal({
           <input className={`${inp} w-full`} value={barcode ?? ''} onChange={(e) => setBarcode(e.target.value)} />
         </Field>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
+          <button type="button" onClick={onClose} data-sound="close" className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!canSave || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
             {save.isPending ? '…' : modal.mode === 'create-slot' && slotsOk && slots > 1 ? `Crea ${slots} slot` : 'Salva'}
           </button>

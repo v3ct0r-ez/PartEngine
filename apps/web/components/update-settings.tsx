@@ -19,7 +19,7 @@ function DesktopCheck() {
     void updater.status().then(setState);
     return updater.onEvent(setState);
   }, [updater]);
-  const check = useMutation({ mutationFn: () => updater.check(), onSuccess: setState });
+  const check = useMutation({ meta: { silent: true }, mutationFn: () => updater.check(), onSuccess: setState });
 
   const phase = state?.phase;
   return (
@@ -43,6 +43,7 @@ function WebCheck() {
   const me = useQuery({ queryKey: ['me'], queryFn: getMe });
   const { data } = useQuery({ queryKey: ['update-status'], queryFn: getUpdateStatus, retry: false });
   const check = useMutation({
+    meta: { silent: true },
     mutationFn: checkForUpdates,
     onSuccess: (info) => qc.setQueryData(['update-status'], info),
   });

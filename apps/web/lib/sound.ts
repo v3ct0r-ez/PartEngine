@@ -24,8 +24,10 @@ export const SOUND_TYPES = [
   { key: 'scan', label: 'Codice letto' },
   { key: 'remove', label: 'Eliminazione' },
   { key: 'notify', label: 'Notifica' },
-  { key: 'open', label: 'Apertura scheda' },
-  { key: 'click', label: 'Clic nei menu' },
+  { key: 'open', label: 'Apertura' },
+  { key: 'close', label: 'Chiusura' },
+  { key: 'print', label: 'Stampa' },
+  { key: 'click', label: 'Clic' },
 ] as const;
 export type SoundType = (typeof SOUND_TYPES)[number]['key'];
 
@@ -34,7 +36,7 @@ export interface SoundConfig {
   /** 0..1 */
   volume: number;
   style: SoundStyle;
-  /** Play the small click when moving between pages and tabs. */
+  /** Play the small sounds of the interface: clicks, opening and closing. */
   clicks: boolean;
 }
 
@@ -51,6 +53,12 @@ const PHRASES: Record<SoundType, Note[]> = {
   remove: [{ f: 494, to: 262, dur: 0.26, gain: 1.1 }],
   notify: [{ f: 880, dur: 0.4 }, { f: 1319, at: 0.13, dur: 0.6, gain: 0.8 }],
   open: [{ f: 587, dur: 0.14, gain: 0.6 }, { f: 880, at: 0.05, dur: 0.2, gain: 0.6 }],
+  close: [{ f: 880, dur: 0.12, gain: 0.5 }, { f: 587, at: 0.05, dur: 0.2, gain: 0.5 }],
+  // The paper feeding, then the label out.
+  print: [
+    { f: 392, dur: 0.07, gain: 0.7 }, { f: 392, at: 0.075, dur: 0.07, gain: 0.7 }, { f: 392, at: 0.15, dur: 0.07, gain: 0.7 },
+    { f: 659, at: 0.25, dur: 0.3, gain: 0.8 },
+  ],
   click: [{ f: 1175, dur: 0.05, gain: 0.35 }],
 };
 
@@ -66,6 +74,11 @@ const CLASSIC: Record<SoundType, Note[]> = {
   scan: CLASSIC_OPEN,
   open: CLASSIC_OPEN,
   notify: [{ f: 784, dur: 0.14 }, { f: 1047, at: 0.11, dur: 0.18 }],
+  close: [{ f: 784, dur: 0.1, wave: 'triangle' }, { f: 520, at: 0.06, dur: 0.12, wave: 'triangle' }],
+  print: [
+    { f: 330, dur: 0.05 }, { f: 330, at: 0.075, dur: 0.05 }, { f: 330, at: 0.15, dur: 0.05 },
+    { f: 660, at: 0.25, dur: 0.14 },
+  ],
   click: [{ f: 880, dur: 0.05, gain: 0.44 }],
 };
 
@@ -153,10 +166,30 @@ export function renderSound(context: BaseAudioContext, type: SoundType, style: S
 
 let config: SoundConfig = { enabled: true, volume: 0.5, style: 'soft', clicks: true };
 
+const CONFIG_KEY = 'soundConfig';
+
 /** Sync the engine with the user's saved preferences. */
 export function configureSound(patch: Partial<SoundConfig>) {
   config = { ...config, ...patch };
   config.volume = Math.min(Math.max(config.volume, 0), 1);
+  try {
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+  } catch {
+    /* not remembered, still works */
+  }
+}
+
+/** Until the login, when the preferences aren't known: as last used on this PC. */
+export function restoreSound() {
+  try {
+    const { enabled, volume, style, clicks } = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? '{}') as Partial<SoundConfig>;
+    if (typeof enabled === 'boolean') config.enabled = enabled;
+    if (typeof volume === 'number' && volume >= 0 && volume <= 1) config.volume = volume;
+    if (SOUND_STYLES.some((s) => s.key === style)) config.style = style!;
+    if (typeof clicks === 'boolean') config.clicks = clicks;
+  } catch {
+    /* the defaults */
+  }
 }
 
 let ctx: AudioContext | null = null;
@@ -185,16 +218,21 @@ export function unlockAudio() {
   }
 }
 
-/** Generic feedback: redundant when a more specific sound has just played. */
-const GENERIC = new Set<SoundType>(['success', 'open', 'click']);
+/**
+ * Generic feedback, from the least to the most telling: redundant when a sound
+ * that says as much, or more, has just played. The others always play.
+ */
+const GENERIC: Partial<Record<SoundType, number>> = { click: 0, open: 1, close: 1, success: 2 };
+const SPECIFIC = 3;
+const rank = (type: SoundType) => GENERIC[type] ?? SPECIFIC;
 let last: { type: SoundType; at: number } | null = null;
 
 /** Play a named UI sound (respects the user's preferences). */
 export function playSound(type: SoundType) {
-  if (!config.enabled || config.volume <= 0 || (type === 'click' && !config.clicks)) return;
+  if (!unlocked || !config.enabled || config.volume <= 0 || (rank(type) <= 1 && !config.clicks)) return;
   // One action often reports twice (its own sound + the toast): play it once.
   const now = Date.now();
-  if (last && now - last.at < 250 && (last.type === type || GENERIC.has(type))) return;
+  if (last && now - last.at < 250 && (last.type === type || (rank(type) < SPECIFIC && rank(type) <= rank(last.type)))) return;
   last = { type, at: now };
   previewSound(type);
 }

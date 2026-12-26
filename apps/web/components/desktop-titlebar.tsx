@@ -40,6 +40,7 @@ export function DesktopTitleBar() {
           title="Chiudi"
           onClick={() => win?.close()}
           aria-label="Chiudi"
+          data-sound="close"
         >
           <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0 L10 10 M10 0 L0 10" stroke="currentColor" strokeWidth="1.2" /></svg>
         </button>

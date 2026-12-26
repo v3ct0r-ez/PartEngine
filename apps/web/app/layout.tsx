@@ -10,7 +10,7 @@ import { RouteErrorBoundary } from '@/components/error-boundary';
 import { Logo } from '@/components/logo';
 import { MobileNav } from '@/components/mobile-nav';
 import { NotificationsBell } from '@/components/notifications-bell';
-import { SoundSync } from '@/components/sound-sync';
+import { InteractionSounds, SoundSync } from '@/components/sound-sync';
 import { ThemeApplier } from '@/components/theme';
 import { UpdateBanner } from '@/components/update-banner';
 import { Providers } from './providers';
@@ -30,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="flex h-screen flex-col overflow-hidden">
             <DesktopTitleBar />
             <div className="min-h-0 flex-1 overflow-hidden">
+          <InteractionSounds />
           <AuthGate>
           <SoundSync />
           <div className="flex h-full">

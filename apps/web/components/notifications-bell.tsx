@@ -44,10 +44,12 @@ export function NotificationsBell() {
   const canAck = ['SUPER_ADMIN', 'WAREHOUSE_MANAGER', 'PURCHASING'].includes(me.data?.role ?? '');
 
   const read = useMutation({
+    meta: { silent: true },
     mutationFn: markNotificationRead,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
   const readAll = useMutation({
+    meta: { silent: true },
     mutationFn: markAllNotificationsRead,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });

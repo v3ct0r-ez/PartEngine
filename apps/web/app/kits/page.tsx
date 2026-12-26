@@ -313,7 +313,7 @@ function NewKitModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
         <LinesEditor lines={lines} onChange={setLines} />
         {create.isError && <p role="alert" className="text-sm text-red-600">{(create.error as Error).message}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className={ui.btnSecondary} onClick={onClose}>Annulla</button>
+          <button type="button" className={ui.btnSecondary} onClick={onClose} data-sound="close">Annulla</button>
           <button type="submit" className={ui.btnPrimary} disabled={!valid || create.isPending}>
             {create.isPending ? 'Creazione…' : 'Crea kit'}
           </button>
@@ -377,7 +377,7 @@ function FromBomModal({ bomId, onClose, onCreated }: { bomId: string; onClose: (
           </label>
           {create.isError && <p role="alert" className="text-sm text-red-600">{(create.error as Error).message}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" className={ui.btnSecondary} onClick={onClose}>Annulla</button>
+            <button type="button" className={ui.btnSecondary} onClick={onClose} data-sound="close">Annulla</button>
             <button type="submit" className={ui.btnPrimary} disabled={!code.trim() || !name.trim() || create.isPending}>
               {create.isPending ? 'Creazione…' : 'Crea kit'}
             </button>
@@ -647,7 +647,7 @@ function EditKitModal({ kit, onClose }: { kit: KitDetail; onClose: () => void })
         <LinesEditor lines={lines} onChange={setLines} />
         {save.isError && <p role="alert" className="text-sm text-red-600">{(save.error as Error).message}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className={ui.btnSecondary} onClick={onClose}>Annulla</button>
+          <button type="button" className={ui.btnSecondary} onClick={onClose} data-sound="close">Annulla</button>
           <button type="submit" className={ui.btnPrimary} disabled={!valid || save.isPending}>
             {save.isPending ? 'Salvataggio…' : 'Salva'}
           </button>

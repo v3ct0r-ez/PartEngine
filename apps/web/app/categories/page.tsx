@@ -233,6 +233,7 @@ function CategoryFields({ category, categories, onChange }: { category: Category
   const [overId, setOverId] = useState<string | null>(null);
   const clearDrag = () => { dragId.current = null; setDraggingId(null); setOverId(null); };
   const reorder = useMutation({
+    meta: { silent: true }, // the move is already on screen
     mutationFn: (ids: string[]) => reorderCategoryFields(category.id, ids),
     onSuccess: onChange,
     // The list was reordered optimistically: put it back if the save failed.
@@ -405,7 +406,7 @@ function EditableFieldRow({
         : <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> obblig.</label>}</td>
       <td className="px-3 py-2 text-right">
         <button onClick={() => save.mutate()} disabled={save.isPending} className="mr-2 text-xs text-primary hover:underline">salva</button>
-        <button onClick={() => setEditing(false)} className="text-xs text-muted-foreground hover:underline">annulla</button>
+        <button onClick={() => setEditing(false)} data-sound="close" className="text-xs text-muted-foreground hover:underline">annulla</button>
       </td>
     </tr>
   );
