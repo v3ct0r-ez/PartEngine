@@ -433,6 +433,27 @@ export interface LocationNode {
 export function getLocationTree(warehouseId: string) {
   return request<LocationNode[]>(`/inventory/warehouses/${warehouseId}/locations`);
 }
+export interface LocationContents {
+  id: string;
+  code: string;
+  kind: string;
+  isSlot: boolean;
+  warehouse: { id: string; code: string; name: string };
+  items: {
+    componentId: string;
+    internalCode: string;
+    name: string;
+    mpn: string | null;
+    category: string;
+    locationCode: string;
+    quantity: number;
+    reserved: number;
+  }[];
+}
+/** The locations with this code or barcode (one per warehouse) and their parts. */
+export function getLocationContents(code: string) {
+  return request<LocationContents[]>(`/inventory/locations/contents?code=${encodeURIComponent(code)}`);
+}
 export function createLocation(body: {
   warehouseId: string;
   kind: LocationKind;

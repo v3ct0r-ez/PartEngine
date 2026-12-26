@@ -10,6 +10,25 @@ export interface LocationNode {
   children: LocationNode[];
 }
 
+/** A location and the parts stored in it (and in its slots, for a main one). */
+export interface LocationContents {
+  id: string;
+  code: string;
+  kind: string;
+  isSlot: boolean;
+  warehouse: { id: string; code: string; name: string };
+  items: {
+    componentId: string;
+    internalCode: string;
+    name: string;
+    mpn: string | null;
+    category: string;
+    locationCode: string;
+    quantity: number;
+    reserved: number;
+  }[];
+}
+
 @Injectable()
 export class LocationsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -124,6 +143,48 @@ export class LocationsService {
     }
     await this.prisma.location.delete({ where: { id } });
     return { deleted: true };
+  }
+
+  /**
+   * Look a scanned code up. The same code may exist in several warehouses, so
+   * there can be more than one match; an exact barcode is unique.
+   */
+  async contents(raw: string): Promise<LocationContents[]> {
+    const code = raw.trim();
+    if (!code) return [];
+    const stock = {
+      where: { component: { deletedAt: null }, OR: [{ quantity: { not: 0 } }, { reserved: { not: 0 } }] },
+      include: { component: { include: { category: { select: { name: true } } } }, location: { select: { code: true } } },
+    };
+    const found = await this.prisma.location.findMany({
+      where: { OR: [{ code: { equals: code, mode: 'insensitive' } }, { barcode: code }] },
+      include: {
+        warehouse: { select: { id: true, code: true, name: true } },
+        stockLevels: stock,
+        children: { include: { stockLevels: stock } },
+      },
+      orderBy: { warehouse: { code: 'asc' } },
+    });
+    const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    return found.map((l) => ({
+      id: l.id,
+      code: l.code,
+      kind: l.kind,
+      isSlot: l.parentId !== null,
+      warehouse: l.warehouse,
+      items: [...l.stockLevels, ...l.children.flatMap((c) => c.stockLevels)]
+        .map((s) => ({
+          componentId: s.componentId,
+          internalCode: s.component.internalCode,
+          name: s.component.name,
+          mpn: s.component.mpn,
+          category: s.component.category.name,
+          locationCode: s.location.code,
+          quantity: Number(s.quantity),
+          reserved: Number(s.reserved),
+        }))
+        .sort((a, b) => natural(a.locationCode, b.locationCode) || natural(a.internalCode, b.internalCode)),
+    }));
   }
 
   /** Build the nested location tree (warehouse → zone → … → box) in one query. */

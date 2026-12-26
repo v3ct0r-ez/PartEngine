@@ -8,6 +8,10 @@ All notable changes to PartEngine are documented here. Versions follow
 ### Novità
 - **Etichette delle ubicazioni**: codice e tipo ("A-01", "Contenitore") riempiono tutta l'etichetta, in
   qualsiasi formato, invece di avere una dimensione fissa.
+- **Contenuto di uno slot**: nuova casella di scansione in Ubicazioni. Leggendo il QR di uno slot (o il
+  suo barcode, o scrivendone il codice) compaiono i componenti che contiene, con le quantità. Per
+  un'ubicazione principale li elenca slot per slot. Si apre anche con il pulsante "Contenuto" e
+  scansionando lo slot dalla casella di Componenti.
 
 ## [1.0.3] — 2026-12-26
 

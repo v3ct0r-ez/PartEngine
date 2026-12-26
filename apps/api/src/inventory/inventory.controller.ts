@@ -95,6 +95,12 @@ export class InventoryController {
     return this.locations.create(dto);
   }
 
+  /** What is stored in the location with this code (or barcode), slots included. */
+  @Get('locations/contents')
+  locationContents(@Query('code') code?: string) {
+    return this.locations.contents(code ?? '');
+  }
+
   @Get('warehouses/:warehouseId/locations')
   locationTree(@Param('warehouseId') warehouseId: string) {
     return this.locations.tree(warehouseId);

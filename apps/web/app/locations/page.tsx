@@ -16,12 +16,14 @@ import {
   type WarehouseWithLocations,
 } from '@/lib/api';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
+import { LocationContentsPanel, locationContentsQuery } from '@/components/location-contents';
 import { LabelPreviewModal } from '@/components/label-preview';
 import { Modal as SharedModal } from '@/components/modal';
 import { QrIcon } from '@/components/label-button';
 import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
 const KIND_LABEL: Record<LocationKind, string> = {
   zone: 'Zona',
@@ -41,7 +43,16 @@ type LocModal =
   | { mode: 'edit'; node: LocationNode; isSlot: boolean };
 type WhModal = { mode: 'create' } | { mode: 'edit'; wh: WarehouseWithLocations };
 
-export default function LocationsPage() {
+// useSearchParams needs a Suspense boundary in the App Router.
+export default function LocationsRoute() {
+  return (
+    <Suspense fallback={null}>
+      <LocationsPage />
+    </Suspense>
+  );
+}
+
+function LocationsPage() {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: getMe });
   const canWrite = me.data?.role === 'SUPER_ADMIN' || me.data?.role === 'WAREHOUSE_MANAGER';
@@ -62,6 +73,33 @@ export default function LocationsPage() {
 
   const refreshWarehouses = () => qc.invalidateQueries({ queryKey: ['warehouses'] });
   const refreshTree = () => qc.invalidateQueries({ queryKey: ['location-tree', selectedId] });
+
+  // The location whose contents are shown lives in the URL, so that coming back
+  // from a component finds it again (and Componenti can link to it).
+  const router = useRouter();
+  const openCode = useSearchParams().get('code');
+  const showContents = (code: string | null) =>
+    router.replace(code ? `/locations?code=${encodeURIComponent(code)}` : '/locations', { scroll: false });
+
+  // USB/keyboard-wedge scanner (or typing): the code, then Enter.
+  async function onScan(input: HTMLInputElement) {
+    const code = input.value.trim();
+    if (!code) return;
+    input.value = '';
+    try {
+      const found = await qc.fetchQuery(locationContentsQuery(code));
+      if (found.length === 0) {
+        playSound('error');
+        toast(`Nessuna ubicazione con codice “${code}”.`, 'error');
+        return;
+      }
+      playSound('scan');
+      showContents(code);
+    } catch (e) {
+      playSound('error');
+      toast((e as Error).message, 'error');
+    }
+  }
 
   const [whModal, setWhModal] = useState<WhModal | null>(null);
   const [locModal, setLocModal] = useState<LocModal | null>(null);
@@ -101,12 +139,24 @@ export default function LocationsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Ubicazioni</h1>
-        {!canWrite && <span className="text-xs text-muted-foreground">Sola lettura (serve ruolo Responsabile Magazzino)</span>}
+        <div className="flex items-center gap-3">
+          {!canWrite && <span className="text-xs text-muted-foreground">Sola lettura (serve ruolo Responsabile Magazzino)</span>}
+          <input
+            onKeyDown={(e) => { if (e.key === 'Enter') void onScan(e.currentTarget); }}
+            placeholder="⌖ Scansiona o scrivi un codice (A-01-3)"
+            aria-label="Scansiona ubicazione"
+            title="Scanner USB: inquadra il QR di uno slot per vedere i componenti che contiene"
+            className="w-72 rounded-md border border-border bg-background px-3 py-2 text-sm"
+          />
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">
         Ubicazione principale nel formato <span className="font-mono">A-01</span> (lettera + due cifre); al suo interno gli slot
         <span className="font-mono"> A-01-1</span>, <span className="font-mono">A-01-2</span>… dove l’ultima cifra è lo slot.
+        Scansiona il QR di uno slot, o premi Contenuto, per vedere i componenti che ci sono dentro.
       </p>
+
+      {openCode && <LocationContentsPanel code={openCode} onClose={() => showContents(null)} />}
 
       <div className={showWhColumn ? 'grid grid-cols-1 gap-6 md:grid-cols-[280px_1fr]' : ''}>
         {/* Warehouses column — shown only with multiple warehouses or in advanced mode */}
@@ -176,6 +226,7 @@ export default function LocationsPage() {
                   node={n}
                   depth={0}
                   canWrite={canWrite}
+                  onContents={showContents}
                   onAddSlot={(parentId, parentCode) => setLocModal({ mode: 'create-slot', parentId, parentCode })}
                   onEdit={(node, isSlot) => setLocModal({ mode: 'edit', node, isSlot })}
                   onDelete={async (id, code) => { if (await confirmDialog(`Eliminare l'ubicazione "${code}"?`)) delLoc.mutate(id); }}
@@ -209,6 +260,7 @@ function LocationRow({
   node,
   depth,
   canWrite,
+  onContents,
   onAddSlot,
   onEdit,
   onDelete,
@@ -216,6 +268,7 @@ function LocationRow({
   node: LocationNode;
   depth: number;
   canWrite: boolean;
+  onContents: (code: string) => void;
   onAddSlot: (parentId: string, parentCode: string) => void;
   onEdit: (node: LocationNode, isSlot: boolean) => void;
   onDelete: (id: string, code: string) => void;
@@ -238,6 +291,7 @@ function LocationRow({
           {canWrite && !isSlot && (
             <button onClick={() => onAddSlot(node.id, node.code)} className="rounded border border-border px-2 py-0.5 hover:bg-muted">+ Slot</button>
           )}
+          <button onClick={() => onContents(node.code)} className="rounded border border-border px-2 py-0.5 hover:bg-muted">Contenuto</button>
           <button
             onClick={() => setLabelOpen(true)}
             className="inline-flex items-center gap-1.5 rounded border border-border px-2 py-0.5 hover:bg-muted"
@@ -263,7 +317,7 @@ function LocationRow({
       {node.children.length > 0 && (
         <ul className="mt-1 space-y-1">
           {node.children.map((c) => (
-            <LocationRow key={c.id} node={c} depth={depth + 1} canWrite={canWrite} onAddSlot={onAddSlot} onEdit={onEdit} onDelete={onDelete} />
+            <LocationRow key={c.id} node={c} depth={depth + 1} canWrite={canWrite} onContents={onContents} onAddSlot={onAddSlot} onEdit={onEdit} onDelete={onDelete} />
           ))}
         </ul>
       )}
@@ -402,7 +456,7 @@ function LocationModal({
             </Field>
           </>
         )}
-        <Field label="Barcode (opzionale)" hint="Il codice a barre già presente sul contenitore, se ne ha uno. Viene mostrato accanto all’ubicazione; puoi lasciarlo vuoto.">
+        <Field label="Barcode (opzionale)" hint="Il codice a barre già presente sul contenitore, se ne ha uno. Puoi scansionarlo in Ubicazioni al posto del QR; puoi lasciarlo vuoto.">
           <input className={`${inp} w-full`} value={barcode ?? ''} onChange={(e) => setBarcode(e.target.value)} />
         </Field>
         <div className="flex justify-end gap-2">

@@ -9,7 +9,7 @@ import { LabelButton } from '@/components/label-button';
 import { ParametersPanel } from '@/components/parameters-panel';
 import { SavedViews } from '@/components/saved-views';
 import { WarehouseOperations } from '@/components/warehouse-operations';
-import { getComponent, listCategories, listRecent, recordRecent, searchComponents, type Category, type ComponentRow } from '@/lib/api';
+import { getComponent, getLocationContents, listCategories, listRecent, recordRecent, searchComponents, type Category, type ComponentRow } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { playSound } from '@/lib/sound';
 import { useUiStore } from '@/lib/store';
@@ -98,7 +98,14 @@ function ComponentsPage() {
     const c = code.trim();
     if (!c) return;
     const res = await searchComponents({ q: c, limit: 5 });
-    const hit = res.items.find((x) => x.internalCode.toLowerCase() === c.toLowerCase()) ?? res.items[0];
+    const exact = res.items.find((x) => x.internalCode.toLowerCase() === c.toLowerCase());
+    // The label of a slot was scanned here: show what is in it.
+    if (!exact && (await getLocationContents(c)).length > 0) {
+      playSound('scan');
+      router.push(`/locations?code=${encodeURIComponent(c)}`);
+      return;
+    }
+    const hit = exact ?? res.items[0];
     if (hit) {
       playSound('scan');
       openComponent(hit);
@@ -230,7 +237,7 @@ function ComponentsPage() {
             }}
             placeholder="⌖ Scansiona QR…" aria-label="Scansiona QR"
             className="w-40 rounded-md border border-border bg-background px-3 py-2 text-sm"
-            title="Scanner USB: inquadra il QR del componente"
+            title="Scanner USB: inquadra il QR di un componente o di uno slot"
           />
           <Link href="/categories" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">Categorie</Link>
           <button onClick={openNew} disabled={categories.length === 0}
