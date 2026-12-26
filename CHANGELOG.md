@@ -12,6 +12,8 @@ All notable changes to PartEngine are documented here. Versions follow
   suo barcode, o scrivendone il codice) compaiono i componenti che contiene, con le quantità. Per
   un'ubicazione principale li elenca slot per slot. Si apre anche con il pulsante "Contenuto" e
   scansionando lo slot dalla casella di Componenti.
+- **Ubicazioni più ordinate**: gli slot si aprono e si chiudono con la freccetta accanto a ogni
+  ubicazione principale, che mostra quanti ne contiene. Il programma ricorda quali hai lasciato aperte.
 
 ### Correzioni
 - **Etichette dei componenti**: con un codice o un nome lungo il testo usciva e la stampa occupava due

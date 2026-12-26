@@ -52,6 +52,34 @@ export default function LocationsRoute() {
   );
 }
 
+const OPEN_KEY = 'openLocations';
+
+/** Which main locations show their slots: closed at first, then as left on this PC. */
+function useOpenLocations() {
+  const [open, setOpen] = useState<Set<string>>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]');
+      return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+      return new Set(); // no storage (server render) or unreadable value
+    }
+  });
+  const set = (ids: string[], isOpen: boolean) => {
+    const next = new Set(open);
+    for (const id of ids) {
+      if (isOpen) next.add(id);
+      else next.delete(id);
+    }
+    setOpen(next);
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
+    } catch {
+      /* not remembered, still works */
+    }
+  };
+  return { open, set };
+}
+
 function LocationsPage() {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: getMe });
@@ -70,6 +98,10 @@ function LocationsPage() {
     queryFn: () => getLocationTree(selectedId!),
     enabled: !!selectedId,
   });
+
+  const slots = useOpenLocations();
+  const withSlots = (tree.data ?? []).filter((n) => n.children.length > 0).map((n) => n.id);
+  const allOpen = withSlots.every((id) => slots.open.has(id));
 
   const refreshWarehouses = () => qc.invalidateQueries({ queryKey: ['warehouses'] });
   const refreshTree = () => qc.invalidateQueries({ queryKey: ['location-tree', selectedId] });
@@ -203,6 +235,11 @@ function LocationsPage() {
               Struttura {selected ? `· ${selected.name}` : ''}
             </h2>
             <div className="flex items-center gap-2">
+              {withSlots.length > 1 && (
+                <button onClick={() => { playSound('click'); slots.set(withSlots, !allOpen); }} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+                  {allOpen ? 'Chiudi tutti' : 'Apri tutti'}
+                </button>
+              )}
               {!showWhColumn && (
                 <button onClick={() => setAdvanced(true)} className="text-xs text-muted-foreground hover:text-foreground hover:underline">Gestisci magazzini</button>
               )}
@@ -225,6 +262,8 @@ function LocationsPage() {
                   key={n.id}
                   node={n}
                   depth={0}
+                  open={slots.open.has(n.id)}
+                  onToggle={() => { playSound('click'); slots.set([n.id], !slots.open.has(n.id)); }}
                   canWrite={canWrite}
                   onContents={showContents}
                   onAddSlot={(parentId, parentCode) => setLocModal({ mode: 'create-slot', parentId, parentCode })}
@@ -249,7 +288,11 @@ function LocationsPage() {
           modal={locModal}
           warehouseId={selectedId}
           onClose={() => setLocModal(null)}
-          onSaved={() => { refreshTree(); refreshWarehouses(); setLocModal(null); }}
+          onSaved={() => {
+            // Show the slot just added, even in a closed location.
+            if (locModal.mode === 'create-slot') slots.set([locModal.parentId], true);
+            refreshTree(); refreshWarehouses(); setLocModal(null);
+          }}
         />
       )}
     </div>
@@ -259,6 +302,8 @@ function LocationsPage() {
 function LocationRow({
   node,
   depth,
+  open = false,
+  onToggle,
   canWrite,
   onContents,
   onAddSlot,
@@ -267,6 +312,9 @@ function LocationRow({
 }: {
   node: LocationNode;
   depth: number;
+  /** Main locations: whether the slots are shown, and how to change it. */
+  open?: boolean;
+  onToggle?: () => void;
   canWrite: boolean;
   onContents: (code: string) => void;
   onAddSlot: (parentId: string, parentCode: string) => void;
@@ -274,6 +322,7 @@ function LocationRow({
   onDelete: (id: string, code: string) => void;
 }) {
   const isSlot = depth > 0;
+  const hasSlots = !isSlot && node.children.length > 0;
   const [labelOpen, setLabelOpen] = useState(false);
   return (
     <li>
@@ -282,8 +331,25 @@ function LocationRow({
         style={{ marginLeft: depth * 16 }}
       >
         <div className="flex items-center gap-2 text-sm">
-          <span className="font-mono">{node.code}</span>
+          {hasSlots ? (
+            <button
+              onClick={onToggle}
+              aria-expanded={open}
+              aria-label={`Slot di ${node.code}`}
+              title={open ? 'Chiudi gli slot' : 'Apri gli slot'}
+              className="-ml-1 flex items-center gap-1.5 rounded px-1 py-0.5 hover:bg-muted"
+            >
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>
+                <path d="M6 3.5 10.5 8 6 12.5" />
+              </svg>
+              <span className="font-mono">{node.code}</span>
+            </button>
+          ) : (
+            // Without slots, keep the code aligned with the locations that have them.
+            <span className={`font-mono ${isSlot ? '' : 'pl-5 pr-1'}`}>{node.code}</span>
+          )}
           <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{isSlot ? 'Slot' : KIND_LABEL[node.kind as LocationKind] ?? node.kind}</span>
+          {hasSlots && <span className="text-[11px] text-muted-foreground">{node.children.length} slot</span>}
           {node.barcode && <span className="text-[11px] text-muted-foreground">Barcode: {node.barcode}</span>}
         </div>
         <div className="flex gap-1 text-xs">
@@ -314,7 +380,7 @@ function LocationRow({
           )}
         </div>
       </div>
-      {node.children.length > 0 && (
+      {hasSlots && open && (
         <ul className="mt-1 space-y-1">
           {node.children.map((c) => (
             <LocationRow key={c.id} node={c} depth={depth + 1} canWrite={canWrite} onContents={onContents} onAddSlot={onAddSlot} onEdit={onEdit} onDelete={onDelete} />
