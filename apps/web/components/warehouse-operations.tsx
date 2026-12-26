@@ -9,6 +9,7 @@ import {
   reserveStock,
   type MovementType,
 } from '@/lib/api';
+import { LocationSelect } from '@/components/location-select';
 import { toast } from '@/components/ui-dialogs';
 import { playSound } from '@/lib/sound';
 import { locationRoute, MOVEMENT_LABEL } from '@/lib/ui';
@@ -54,18 +55,10 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
   // targets only slots (locations with a parent). "From" must additionally be a
   // location where the component currently has stock.
   const whLocationIds = new Set(locations.map((l) => l.id));
-  // Natural order (A-01-2 before A-01-10) for the slot dropdowns.
-  const byCode = (a: { code: string }, b: { code: string }) =>
-    a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' });
-  // These dropdowns only ever list slots, so a "(slot)" suffix is redundant
-  // noise — the code (e.g. A-01-2) is self-explanatory. Show just the code.
-  const slots = locations.filter((l) => l.parentId != null).slice().sort(byCode);
-  const toOptions = slots.map((l) => ({ id: l.id, label: l.code }));
+  const toOptions = locations.filter((l) => l.parentId != null).map((l) => ({ id: l.id, code: l.code }));
   const fromOptions = (stock.data?.byLocation ?? [])
     .filter((b) => Number(b.quantity) > 0 && (whLocationIds.size === 0 || whLocationIds.has(b.locationId)))
-    .slice()
-    .sort((a, b) => a.locationCode.localeCompare(b.locationCode, undefined, { numeric: true, sensitivity: 'base' }))
-    .map((b) => ({ id: b.locationId, label: `${b.locationCode} · ${b.quantity} pz` }));
+    .map((b) => ({ id: b.locationId, code: b.locationCode, note: `${b.quantity} pz` }));
   // For a transfer, the destination can't be the source slot — exclude it so the
   // user can't pick a same-location move (which the API rejects).
   const toOptionsForUi =
@@ -172,17 +165,17 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
           // Outbound/transfer can only leave a location that actually holds stock;
           // an adjustment (e.g. initial count) may target any location.
           type === 'ADJUSTMENT' ? (
-            <LocSelect label="Ubicazione" value={fromLoc} onChange={setFromLoc} options={toOptions}
+            <LocationSelect label="Ubicazione" value={fromLoc} onChange={setFromLoc} options={toOptions}
               empty={toOptions.length === 0 ? 'Nessuno slot: creane uno nelle Ubicazioni' : undefined} />
           ) : (
-            <LocSelect label="Da ubicazione" value={fromLoc}
+            <LocationSelect label="Da ubicazione" value={fromLoc}
               onChange={(v) => { setFromLoc(v); if (v && v === toLoc) setToLoc(''); }}
               options={fromOptions}
               empty={fromOptions.length === 0 ? 'Nessuna giacenza per questo componente' : undefined} />
           )
         )}
         {needs.includes('to') && (
-          <LocSelect label="A ubicazione" value={toOptionsForUi.some((o) => o.id === toLoc) ? toLoc : ''} onChange={setToLoc} options={toOptionsForUi}
+          <LocationSelect label="A ubicazione" value={toOptionsForUi.some((o) => o.id === toLoc) ? toLoc : ''} onChange={setToLoc} options={toOptionsForUi}
             empty={toOptionsForUi.length === 0
               ? (type === 'TRANSFER' && fromLoc ? 'Nessun altro slot disponibile come destinazione' : 'Nessuno slot: creane uno nelle Ubicazioni')
               : undefined} />
@@ -205,7 +198,7 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
         <div className="mt-3 border-t border-border pt-3">
           <h4 className="mb-2 text-sm font-semibold">Allocazione (prenota / rilascia)</h4>
           <div className="flex flex-wrap items-end gap-2">
-            <LocSelect label="Ubicazione" value={allocLoc} onChange={setAllocLoc} options={fromOptions} />
+            <LocationSelect label="Ubicazione" value={allocLoc} onChange={setAllocLoc} options={fromOptions} />
             <input className={inp} type="number" value={allocQty} onChange={(e) => setAllocQty(e.target.value)} placeholder="Qtà" aria-label="Quantità da prenotare o rilasciare" />
             <button onClick={() => reserve.mutate()} disabled={!allocLoc || !allocQty || reserve.isPending} className="rounded-md border border-border px-3 py-1.5 text-sm">Prenota</button>
             <button onClick={() => release.mutate()} disabled={!allocLoc || !allocQty || release.isPending} className="rounded-md border border-border px-3 py-1.5 text-sm">Rilascia</button>
@@ -238,24 +231,5 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
         </div>
       </section>
     </div>
-  );
-}
-
-function LocSelect({
-  label, value, onChange, options, empty,
-}: {
-  label: string; value: string; onChange: (v: string) => void;
-  options: { id: string; label: string }[];
-  empty?: string;
-}) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <select className={inp} value={value} onChange={(e) => onChange(e.target.value)} disabled={options.length === 0}>
-        <option value="">—</option>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
-      {empty && <span className="text-xs text-amber-600">{empty}</span>}
-    </label>
   );
 }

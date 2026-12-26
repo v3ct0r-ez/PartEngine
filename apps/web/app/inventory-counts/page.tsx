@@ -1,5 +1,6 @@
 'use client';
 
+import { LocationSelect } from '@/components/location-select';
 import { ComponentSearch } from '@/components/component-search';
 import { Modal } from '@/components/modal';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
@@ -659,7 +660,7 @@ function AddFoundForm({
   const scope = scopeLocations(wh, count.rootLocation?.id ?? null);
   // Stock lives in slots; fall back to every location in scope if there are none.
   const slots = scope.filter((l) => l.parentId);
-  const options = (slots.length ? slots : scope).sort((a, b) => a.code.localeCompare(b.code, 'it', { numeric: true }));
+  const options = slots.length ? slots : scope;
 
   const [component, setComponent] = useState<ComponentRow | null>(null);
   const [locationId, setLocationId] = useState('');
@@ -710,17 +711,7 @@ function AddFoundForm({
             <ComponentSearch onPick={setComponent} placeholder="Cerca il componente trovato…" />
           )}
         </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">Ubicazione</span>
-          <select className={ui.input} value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-            <option value="">—</option>
-            {options.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.code}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LocationSelect label="Ubicazione" value={locationId} onChange={setLocationId} options={options} />
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">Quantità contata</span>
           <input className={`${ui.input} w-28 text-right font-mono`} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />

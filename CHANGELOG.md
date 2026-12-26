@@ -14,6 +14,8 @@ All notable changes to PartEngine are documented here. Versions follow
   scansionando lo slot dalla casella di Componenti.
 - **Ubicazioni più ordinate**: gli slot si aprono e si chiudono con la freccetta accanto a ogni
   ubicazione principale, che mostra quanti ne contiene. Il programma ricorda quali hai lasciato aperte.
+- **Scelta dell'ubicazione**: anche nei movimenti, negli ordini, nei kit e nell'inventario gli slot sono
+  raccolti per ubicazione, con la freccetta per aprirla. Si può scrivere o scansionare il codice.
 
 ### Correzioni
 - **Etichette dei componenti**: con un codice o un nome lungo il testo usciva e la stampa occupava due

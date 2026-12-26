@@ -1,5 +1,6 @@
 'use client';
 
+import { LocationSelect } from '@/components/location-select';
 import { ComponentSearch } from '@/components/component-search';
 import { Modal } from '@/components/modal';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
@@ -558,16 +559,12 @@ function BuildForm({ kit }: { kit: KitDetail }) {
       }}
     >
       <h3 className="w-full text-sm font-semibold">Assembla</h3>
-      <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Ubicazione di prelievo</span>
-        <select className={ui.input} value={loc?.locationId ?? ''} onChange={(e) => setLocationId(e.target.value)}>
-          {kit.buildable.map((b) => (
-            <option key={b.locationId} value={b.locationId}>
-              {b.locationCode} (max {b.buildable})
-            </option>
-          ))}
-        </select>
-      </label>
+      <LocationSelect
+        label="Ubicazione di prelievo"
+        value={loc?.locationId ?? ''}
+        onChange={setLocationId}
+        options={kit.buildable.map((b) => ({ id: b.locationId, code: b.locationCode, note: `max ${b.buildable}` }))}
+      />
       <label className="flex flex-col gap-1">
         <span className="text-xs text-muted-foreground">Numero di kit (max {max})</span>
         <input
