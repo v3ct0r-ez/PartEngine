@@ -16,6 +16,9 @@ All notable changes to PartEngine are documented here. Versions follow
   l'unità di misura ha un prefisso (mA invece di A).
 - **Suoni** più naturali, con tre stili (Morbido, Cristallo, Classico) da ascoltare in Preferenze.
   Carico, scarico, codice letto ed eliminazione ora si distinguono; il clic nei menu si può togliere.
+- **Esporta magazzino**: nuovo pulsante in Impostazioni che salva tutto (dati, utenti e allegati) in
+  un unico file, per esempio prima di formattare il PC. "Importa" lo ripristina, anche dalla
+  schermata del primo avvio.
 
 ### Correzioni
 - Se il download di un aggiornamento fallisce, l'app lo segnala e permette di riprovare: prima

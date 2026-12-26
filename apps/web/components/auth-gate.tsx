@@ -1,6 +1,7 @@
 'use client';
 
 import { LogoMark } from '@/components/logo';
+import { ImportOnSetup } from '@/components/warehouse-file';
 import { getAuthStatus, getMe, getToken, login, setupAdmin } from '@/lib/api';
 import { useEffect, useState } from 'react';
 
@@ -130,6 +131,7 @@ function SetupForm({ onDone }: { onDone: () => void }) {
         </button>
         <p className="text-center text-xs text-muted-foreground">Questo account avrà ruolo SUPER_ADMIN.</p>
       </form>
+      <ImportOnSetup />
     </Shell>
   );
 }

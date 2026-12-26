@@ -34,6 +34,14 @@ contextBridge.exposeInMainWorld('partengine', {
     /** Restore a backup (native confirmation, then the app restarts). */
     restoreBackup: (name: string) => ipcRenderer.invoke('settings:restoreBackup', name),
   },
+  warehouse: {
+    /** Export everything to one file (native "Save as"). */
+    export: () => ipcRenderer.invoke('warehouse:export'),
+    /** Pick a file, check it, confirm natively; then the app restarts and imports it. */
+    import: () => ipcRenderer.invoke('warehouse:import'),
+    /** Show the last exported file in its folder. */
+    reveal: () => ipcRenderer.invoke('warehouse:reveal'),
+  },
   window: {
     minimize: () => ipcRenderer.invoke('win:minimize'),
     maximize: () => ipcRenderer.invoke('win:maximize'),

@@ -1,6 +1,7 @@
 'use client';
 
 import { UpdateSettings } from '@/components/update-settings';
+import { WarehouseFileSettings } from '@/components/warehouse-file';
 import type { DesktopPrinter, DesktopSettings } from '@/types/partengine';
 import { useEffect, useState } from 'react';
 
@@ -27,7 +28,7 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-bold">Impostazioni</h1>
         <UpdateSettings />
         <p className="text-sm text-muted-foreground">
-          La scelta dei percorsi (dati, allegati, backup) è disponibile solo nell'app desktop.
+          L'esportazione del magazzino e la scelta dei percorsi (dati, allegati, backup) sono disponibili solo nell'app desktop.
         </p>
       </div>
     );
@@ -64,6 +65,7 @@ export default function SettingsPage() {
     <div className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-bold">Impostazioni</h1>
       <UpdateSettings />
+      <WarehouseFileSettings />
       <p className="text-sm text-muted-foreground">Le modifiche ai percorsi richiedono il riavvio dell'app.</p>
 
       <div className="space-y-4">

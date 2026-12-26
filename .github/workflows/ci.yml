@@ -56,6 +56,9 @@ jobs:
       - name: API integration tests (real Postgres)
         run: pnpm --filter @partengine/api test
 
+      - name: Desktop warehouse export/import tests (real Postgres)
+        run: pnpm --filter @partengine/desktop test
+
       - run: pnpm -r build
 
   e2e:

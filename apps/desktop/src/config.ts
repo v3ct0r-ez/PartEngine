@@ -84,6 +84,16 @@ export function restoreMarkerPath(): string {
   return path.join(app.getPath('userData'), 'restore-pending.json');
 }
 
+/** Marker written by "Importa magazzino"; applied at the next start. */
+export function importMarkerPath(): string {
+  return path.join(app.getPath('userData'), 'import-pending.json');
+}
+
+/** Copies of the warehouse taken before each import. */
+export function safetyExportsDir(): string {
+  return path.join(app.getPath('userData'), 'before-import');
+}
+
 function loadOrCreateSecrets(dataDir: string): Secrets {
   const file = secretsFilePath();
   let stored: Partial<Secrets> = {};

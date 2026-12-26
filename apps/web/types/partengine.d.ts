@@ -22,6 +22,19 @@ export interface DesktopSettings {
   backups: { name: string; at: string; complete?: boolean }[];
 }
 
+/** Outcome of an export/import; `cancelled` = a native dialog was dismissed. */
+export interface WarehouseFileResult {
+  ok: boolean;
+  cancelled?: boolean;
+  error?: string;
+  file?: string;
+  bytes?: number;
+  components?: number;
+  attachments?: number;
+  /** Attachments whose file wasn't found on disk. */
+  missing?: number;
+}
+
 export interface DesktopPrinter {
   name: string;
   displayName: string;
@@ -44,6 +57,12 @@ export interface PartEngineBridge {
     pickFolder: () => Promise<string | null>;
     openPath: (p: string) => Promise<string>;
     restoreBackup?: (name: string) => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
+  };
+  /** Absent in versions before 1.0.2. */
+  warehouse?: {
+    export: () => Promise<WarehouseFileResult>;
+    import: () => Promise<WarehouseFileResult>;
+    reveal: () => Promise<void>;
   };
   window: {
     minimize: () => void;

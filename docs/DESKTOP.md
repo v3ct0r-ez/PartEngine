@@ -54,6 +54,8 @@ clashes. Data lives in `%APPDATA%/PartEngine` and is **never** touched by update
 | `database.ts` | embedded PostgreSQL lifecycle (clean `pg_ctl stop -m fast`) + transactional migrations |
 | `services.ts` | spawn API/Next as child Node procs; health-gated startup; auto-restart on crash |
 | `backup.ts` | full cold backups (DB + attachments + secrets) and restore |
+| `warehouse-file.ts` | export/import of the whole warehouse as one `.partengine` file |
+| `migrations.ts` | SQL migration runner (startup and import) |
 | `updater.ts` | electron-updater (GitHub Releases) bridged to the UI |
 | `ports.ts` | free-port checks with user-readable errors |
 | `log.ts` | synchronous app log with size rotation (10 MB × 5) |
@@ -187,6 +189,29 @@ a native folder picker:
   so a cold directory copy is used instead. A backup is taken only after a session
   that started successfully, and is written to `<name>.partial` then renamed, so a
   failed launch or an interrupted copy never pushes good backups out.
+
+### Export / import (one file)
+
+**Settings → Esporta magazzino** writes the whole warehouse to a single
+`.partengine` file while the app is running, e.g. before formatting the PC. It is
+a *logical* export, so unlike the cold backups it doesn't depend on the Postgres
+version or on this PC's secrets. The file is a ZIP:
+
+```
+manifest.json            app version, migrations, tables, SHA-256 of every entry
+database/<table>.copy    rows in PostgreSQL COPY text format (one snapshot)
+attachments/<key>        datasheets & images
+```
+
+It is written to `<file>.partial`, read back, checked and then renamed. Login
+sessions, the backup folder and the printer choice are not included.
+
+**Importa** (Settings, or the first-run screen of a new install) checks the file,
+asks for confirmation and restarts. Before the API starts, the data is loaded into
+a separate database — schema as of the export, then the newer migrations — which
+replaces the current one in a single transaction, so a failure changes nothing. The
+previous warehouse is first exported to `%APPDATA%/PartEngine/before-import` (last
+5 kept). A file from a newer PartEngine is refused.
 
 ### What a backup contains
 

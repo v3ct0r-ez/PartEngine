@@ -4,10 +4,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { BackupService } from './backup';
 import {
+  importMarkerPath,
   loadConfig,
   restoreMarkerPath,
   secretsFilePath,
   readUserSettings,
+  safetyExportsDir,
   settingsFilePath,
   writeUserSettings,
   type DesktopConfig,
@@ -17,6 +19,13 @@ import { DatabaseManager } from './database';
 import { log } from './log';
 import { ServiceManager } from './services';
 import { UpdaterManager } from './updater';
+import {
+  currentWarehouse,
+  exportWarehouse,
+  FILE_EXTENSION,
+  importWarehouse,
+  inspectWarehouse,
+} from './warehouse-file';
 
 // Set the app name BEFORE any getPath() call so userData/logs live under
 // %APPDATA%/PartEngine (not the npm-scoped package name, "@partengine…").
@@ -54,7 +63,7 @@ let tray: Tray | undefined;
 let shuttingDown = false;
 /** True once the DB, API and UI all started — gates the shutdown backup. */
 let startedOk = false;
-/** A restore was requested: skip the shutdown backup, relaunch applies it. */
+/** A restore or import was requested: skip the shutdown backup, relaunch applies it. */
 let restoring = false;
 
 // ── Progress reporting to the loading window ─────────────────
@@ -112,6 +121,7 @@ async function bootstrap() {
   registerIpc();
 
   await db.start(); // embedded Postgres + migrations
+  const imported = await applyPendingImport(); // before the API connects
   await services.start(); // API (health-gated) then Next.js
   progress('Apertura applicazione…');
   progressDone();
@@ -121,6 +131,143 @@ async function bootstrap() {
   updater.init(cfg.isPackaged); // electron-updater (GitHub Releases, NSIS)
   startedOk = true;
   log('PartEngine is ready.');
+  if (imported) void showMessage(imported);
+}
+
+function showMessage(options: Electron.MessageBoxOptions) {
+  return mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options);
+}
+
+/** "3 componenti e 1 allegato" */
+function describeWarehouse(w: { components: number; attachments: number }): string {
+  return (
+    `${w.components} ${w.components === 1 ? 'componente' : 'componenti'} e ` +
+    `${w.attachments} ${w.attachments === 1 ? 'allegato' : 'allegati'}`
+  );
+}
+
+/**
+ * Import the file chosen in the previous run, if any. A failure leaves the
+ * current warehouse as it was, so the app starts normally either way; returns
+ * the message to show once the window is open.
+ */
+async function applyPendingImport(): Promise<Electron.MessageBoxOptions | null> {
+  const marker = importMarkerPath();
+  if (!fs.existsSync(marker)) return null;
+  try {
+    let file: string;
+    try {
+      file = (JSON.parse(fs.readFileSync(marker, 'utf8')) as { file: string }).file;
+    } finally {
+      fs.rmSync(marker, { force: true }); // never loop on a broken import
+    }
+    const result = await importWarehouse({
+      databaseUrl: cfg.databaseUrl,
+      storageDir: cfg.storageDir,
+      prismaDir: cfg.prismaDir,
+      file,
+      safetyDir: safetyExportsDir(),
+      appVersion: app.getVersion(),
+      log,
+      onProgress: progress,
+    });
+    return {
+      type: 'info',
+      title: 'Importa magazzino',
+      message: 'Magazzino importato',
+      detail:
+        `Importati ${describeWarehouse(result)}.\n\nAccedi con email e password degli utenti contenuti nel file.` +
+        (result.safetyFile ? `\n\nIl magazzino di prima è salvato in:\n${result.safetyFile}` : ''),
+    };
+  } catch (err) {
+    log(`Import failed: ${(err as Error).stack ?? String(err)}`, 'error');
+    return {
+      type: 'error',
+      title: 'Importa magazzino',
+      message: 'Importazione non riuscita',
+      detail: `${(err as Error).message}\n\nIl magazzino attuale non è stato modificato.`,
+    };
+  }
+}
+
+const WAREHOUSE_FILTER = [{ name: 'Magazzino PartEngine', extensions: [FILE_EXTENSION] }];
+let warehouseBusy = false;
+let lastExport: string | null = null;
+
+/** One export/import at a time; failures become a message for the page. */
+async function warehouseJob<T>(job: () => Promise<T>): Promise<T | { ok: false; error: string }> {
+  if (warehouseBusy) return { ok: false, error: 'Un’esportazione o importazione è già in corso.' };
+  warehouseBusy = true;
+  try {
+    return await job();
+  } catch (err) {
+    log(`Warehouse file: ${(err as Error).stack ?? String(err)}`, 'error');
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOSPC') return { ok: false, error: 'Spazio insufficiente sul disco scelto.' };
+    if (code === 'EACCES' || code === 'EPERM') {
+      return { ok: false, error: 'Non è possibile scrivere in questa cartella: scegline un’altra.' };
+    }
+    return { ok: false, error: (err as Error).message };
+  } finally {
+    warehouseBusy = false;
+  }
+}
+
+async function exportFromUi() {
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  const options: Electron.SaveDialogOptions = {
+    title: 'Esporta magazzino',
+    defaultPath: path.join(app.getPath('documents'), `PartEngine-magazzino-${day}.${FILE_EXTENSION}`),
+    filters: WAREHOUSE_FILTER,
+  };
+  const r = await (mainWindow ? dialog.showSaveDialog(mainWindow, options) : dialog.showSaveDialog(options));
+  if (r.canceled || !r.filePath) return { ok: false, cancelled: true };
+  const summary = await exportWarehouse({
+    databaseUrl: cfg.databaseUrl,
+    storageDir: cfg.storageDir,
+    file: r.filePath,
+    appVersion: app.getVersion(),
+    log,
+  });
+  lastExport = r.filePath;
+  return { ok: true, file: r.filePath, bytes: fs.statSync(r.filePath).size, ...summary };
+}
+
+async function importFromUi() {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Importa magazzino',
+    filters: WAREHOUSE_FILTER,
+    properties: ['openFile'],
+  };
+  const r = await (mainWindow ? dialog.showOpenDialog(mainWindow, options) : dialog.showOpenDialog(options));
+  const file = r.filePaths[0];
+  if (r.canceled || !file) return { ok: false, cancelled: true };
+  // Check the whole file now, while the app is still running.
+  const found = await inspectWarehouse(file, cfg.prismaDir);
+  const current = await currentWarehouse(cfg.databaseUrl);
+  const choice = await showMessage({
+    type: current.empty ? 'question' : 'warning',
+    buttons: ['Importa e riavvia', 'Annulla'],
+    defaultId: current.empty ? 0 : 1,
+    cancelId: 1,
+    title: 'Importa magazzino',
+    message: `Importare «${path.basename(file)}»?`,
+    detail:
+      `Esportato il ${new Date(found.createdAt).toLocaleString('it-IT', { dateStyle: 'long', timeStyle: 'short' })}: ` +
+      `${describeWarehouse(found)}.\n\n` +
+      (current.empty
+        ? ''
+        : `Prenderà il posto del magazzino attuale (componenti: ${current.components}), di cui viene prima ` +
+          'salvata una copia di sicurezza.\n\n') +
+      'PartEngine verrà riavviato. Per accedere serviranno email e password degli utenti contenuti nel file.',
+  });
+  if (choice.response !== 0) return { ok: false, cancelled: true };
+  fs.writeFileSync(importMarkerPath(), JSON.stringify({ file }), { mode: 0o600 });
+  restoring = true;
+  app.relaunch();
+  app.quit();
+  return { ok: true };
 }
 
 /** Folders chosen by the user through the native picker (trusted input). */
@@ -187,6 +334,13 @@ function registerIpc() {
     app.relaunch();
     app.quit();
     return { ok: true };
+  });
+
+  // The renderer only starts these: paths come from the native dialogs.
+  ipcMain.handle('warehouse:export', () => warehouseJob(exportFromUi));
+  ipcMain.handle('warehouse:import', () => warehouseJob(importFromUi));
+  ipcMain.handle('warehouse:reveal', () => {
+    if (lastExport) shell.showItemInFolder(lastExport);
   });
 
   // Window controls for the frameless main window (custom title bar).
