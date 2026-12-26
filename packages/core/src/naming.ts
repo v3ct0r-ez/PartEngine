@@ -2,7 +2,7 @@
  * Auto-generation of a component's internal code and display name from its
  * category + key parameters. Both are suggestions the user can override.
  */
-import { formatEngineering, parseQuantity } from './units.js';
+import { formatEngineering, parseQuantity, takesPrefix } from './units.js';
 
 /** Reference-designator-style prefix per category (fallback derived from slug). */
 const CATEGORY_PREFIX: Record<string, string> = {
@@ -13,10 +13,9 @@ const CATEGORY_PREFIX: Record<string, string> = {
   leds: 'LED',
   mosfets: 'Q',
   bjts: 'Q',
-  regulators: 'U',
   ldo: 'U',
-  buck_converter: 'U',
-  boost_converter: 'U',
+  buck_converters: 'U',
+  boost_converters: 'U',
   microcontrollers: 'IC',
   fpga: 'IC',
   sensors: 'SEN',
@@ -97,7 +96,7 @@ export function generateInternalCode(parts: {
  */
 export function quantityCodeToken(magnitude: number, unit: string): string {
   const unitAscii = unit.replace(/[^a-zA-Z]/g, '');
-  const eng = formatEngineering(magnitude, '');
+  const eng = takesPrefix(unit) ? formatEngineering(magnitude, '') : String(Number(magnitude.toFixed(3)));
   let body: string;
   if (eng.endsWith('m') && unitAscii === '') {
     body = String(Number(magnitude.toPrecision(6)));
@@ -112,12 +111,28 @@ export function quantityCodeToken(magnitude: number, unit: string): string {
 
 // Construction/secondary ENUM fields that aren't part of how you *recognise* a
 // part, so they're kept out of the auto name/code to avoid noise.
-const NAME_ENUM_DENYLIST = new Set(['mount', 'series', 'technology', 'tech']);
+const NAME_ENUM_DENYLIST = new Set(['mount', 'series', 'technology']);
+
+// Text and plain-number fields that tell two parts apart. Many categories are
+// described mostly by these: without them an M3×10 screw and an M4×20 one would
+// get the same code, and the second couldn't be saved.
+const NAME_TEXT_KEYS = new Set([
+  'type', 'family', 'function', 'package', 'form_factor', 'thread', 'length', 'pitch', 'wire_gauge', 'gauge',
+  'diameter', 'ratio', 'turns_ratio', 'color', 'material', 'size', 'resolution', 'platform', 'mcu', 'dimensions',
+  'thickness',
+]);
+const NAME_NUMBER_SUFFIX: Record<string, string> = {
+  pins: ' pin', positions: ' poli', poles: ' poli', conductors: ' fili', channels: ' ch', layers: ' strati',
+  cells: ' celle', resolution: ' bit', turns: ' giri', steps_per_rev: ' passi',
+};
+/** Longer texts are descriptions, not something you recognise a part by. */
+const NAME_TEXT_MAX = 30;
 
 export interface NamingFieldMeta {
   key: string;
   type: string; // FieldType from category-fields
   unit?: string | null;
+  required?: boolean;
 }
 
 /**
@@ -133,7 +148,9 @@ export interface NamingFieldMeta {
  *     tolerance get *distinct* codes;
  *   - every identifying ENUM (e.g. colour, dielectric, channel, footprint),
  *     except construction details (mount/series/technology);
- *   - the `package` string (the footprint equivalent for ICs).
+ *   - the text and plain numbers that identify a part (package, thread, length,
+ *     number of pins…), and any the category marks as required — so an admin
+ *     decides it for custom categories too.
  * The code therefore reflects every set recognition parameter, guaranteeing
  * that components with different specs never collide on the same code.
  * e.g. a capacitor → "Condensatore 100nF 25V 10% X7R 0603",
@@ -150,6 +167,9 @@ export function composeNaming(opts: {
   const codeParts: string[] = [];
   const compact = (s: string, keepDot = false) =>
     s.replace(keepDot ? /[^a-zA-Z0-9.]/g : /[^a-zA-Z0-9]/g, '').toUpperCase();
+  // Between digits a separator matters: "2.54" ≠ "254", "2:1" ≠ "21".
+  const compactText = (s: string) =>
+    s.replace(/(\d),(?=\d)/g, '$1.').replace(/(\d)[^a-zA-Z0-9.]+(?=\d)/g, '$1X').replace(/[^a-zA-Z0-9.]/g, '').toUpperCase();
 
   for (const f of fields) {
     const raw = params[f.key];
@@ -162,8 +182,8 @@ export function composeNaming(opts: {
       nameParts.push(token);
       codeParts.push(finite ? quantityCodeToken(q!.magnitude, f.unit) : compact(token, true));
     } else if (f.type === 'QUANTITY' && f.unit === '%') {
-      const n = Number(raw);
-      if (Number.isFinite(n)) {
+      const n = parseQuantity(String(raw), '%')?.magnitude;
+      if (n !== undefined && Number.isFinite(n)) {
         nameParts.push(`${n}%`);
         codeParts.push(compact(`${n}PCT`, true)); // also in the code: distinct tolerances ⇒ distinct codes
       }
@@ -176,6 +196,15 @@ export function composeNaming(opts: {
       const token = String(raw);
       nameParts.push(token);
       codeParts.push(compact(token));
+    } else if (f.type === 'STRING' && (f.required || NAME_TEXT_KEYS.has(f.key))) {
+      const token = String(raw).trim();
+      if (token.length > NAME_TEXT_MAX) continue;
+      nameParts.push(token);
+      codeParts.push(compactText(token));
+    } else if (f.type === 'NUMBER' && (f.required || f.key in NAME_NUMBER_SUFFIX)) {
+      const token = `${String(raw).trim()}${NAME_NUMBER_SUFFIX[f.key] ?? ''}`;
+      nameParts.push(token);
+      codeParts.push(compactText(token));
     }
   }
 

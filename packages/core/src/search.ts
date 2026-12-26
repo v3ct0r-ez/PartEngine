@@ -44,13 +44,13 @@ const CATEGORY_KEYWORDS: Record<string, string> = {
   mosfet: 'mosfets',
   bjt: 'bjts',
   transistor: 'bjts',
-  regolatore: 'regulators',
+  regolatore: 'ldo',
+  regolatori: 'ldo',
   ldo: 'ldo',
-  buck: 'buck_converter',
-  boost: 'boost_converter',
+  buck: 'buck_converters',
+  boost: 'boost_converters',
   microcontrollore: 'microcontrollers',
   mcu: 'microcontrollers',
-  fpga: 'fpga',
   sensore: 'sensors',
   sensor: 'sensors',
   display: 'displays',
@@ -64,10 +64,39 @@ const CATEGORY_KEYWORDS: Record<string, string> = {
   battery: 'batteries',
   fusibile: 'fuses',
   fuse: 'fuses',
+  potenziometro: 'potentiometers',
+  trasformatore: 'transformers',
+  ferrite: 'ferrites',
+  triac: 'thyristors',
+  scr: 'thyristors',
+  diac: 'thyristors',
+  tiristore: 'thyristors',
+  memoria: 'memories',
+  operazionale: 'op_amps',
+  opamp: 'op_amps',
+  alimentatore: 'acdc_supplies',
+  accumulatore: 'batteries',
+  morsettiera: 'terminal_blocks',
+  morsetto: 'terminal_blocks',
+  cavo: 'cables',
+  adattatore: 'adapters',
+  optoisolatore: 'optocouplers',
+  fotoaccoppiatore: 'optocouplers',
+  optoaccoppiatore: 'optocouplers',
+  interruttore: 'switches',
+  pulsante: 'push_buttons',
+  motore: 'motors',
+  ventola: 'fans',
+  dissipatore: 'heatsinks',
+  contenitore: 'enclosures',
+  distanziale: 'standoffs',
+  vite: 'screws',
+  viti: 'screws',
+  guaina: 'heat_shrink',
 };
 
 const FOOTPRINTS = new Set([
-  '0201', '0402', '0603', '0805', '1206', '1210',
+  '0201', '0402', '0603', '0805', '1206', '1210', '1812', '2010', '2512', '2835', '3528', '5050',
   'sot-23', 'sot23', 'sot-223', 'to-220', 'to-92', 'qfn', 'tqfp', 'soic', 'sod-123',
 ]);
 
@@ -86,8 +115,8 @@ const UNIT_TO_PARAM: Record<string, string> = {
 
 export interface ParseSearchOptions {
   /**
-   * Extra/override category keywords (lowercased word → category slug), e.g.
-   * built from the live categories so admin-created categories are recognised.
+   * Category keywords (lowercased word → category slug) of the live categories,
+   * from {@link buildCategoryKeywords}. They replace the built-in ones.
    */
   categoryKeywords?: Record<string, string>;
 }
@@ -95,13 +124,17 @@ export interface ParseSearchOptions {
 /**
  * Build a keyword→slug map from a list of categories. Each category contributes
  * its slug, its full lowercased name, and each word of the name (so multi-word
- * names like "Buck Converter" still match token-by-token). Use the result as
- * `categoryKeywords` in {@link parseSearchQuery}.
+ * names like "Buck Converter" still match token-by-token). The built-in synonyms
+ * are kept only for categories that exist: a deleted one would match nothing.
+ * Use the result as `categoryKeywords` in {@link parseSearchQuery}.
  */
 export function buildCategoryKeywords(
   categories: ReadonlyArray<{ slug: string; name: string }>,
 ): Record<string, string> {
-  const map: Record<string, string> = {};
+  const slugs = new Set(categories.map((c) => c.slug));
+  const map: Record<string, string> = Object.fromEntries(
+    Object.entries(CATEGORY_KEYWORDS).filter(([, slug]) => slugs.has(slug)),
+  );
   for (const c of categories) {
     map[c.slug.toLowerCase()] = c.slug;
     const name = c.name.toLowerCase().trim();
@@ -115,8 +148,7 @@ export function buildCategoryKeywords(
 
 export function parseSearchQuery(input: string, options: ParseSearchOptions = {}): SearchQuery {
   const query: SearchQuery = { params: {}, text: [] };
-  // Live/custom category keywords extend (and can override) the built-in ones.
-  const categoryKeywords = { ...CATEGORY_KEYWORDS, ...(options.categoryKeywords ?? {}) };
+  const categoryKeywords = options.categoryKeywords ?? CATEGORY_KEYWORDS;
   const tokens = String(input ?? '')
     .trim()
     .split(/\s+/)

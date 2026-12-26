@@ -7,6 +7,7 @@ import {
   quantityCodeToken,
   toIdentifier,
 } from './naming.js';
+import { taxonomyLeaves } from './taxonomy.js';
 
 describe('categoryCodePrefix', () => {
   it('uses known prefixes, falls back to slug', () => {
@@ -131,5 +132,37 @@ describe('toIdentifier', () => {
     expect(toIdentifier('Relè allo stato solido')).toBe('rele_allo_stato_solido');
     expect(toIdentifier(' TRIAC / SCR (10-A) ')).toBe('triac_scr_10_a');
     expect(toIdentifier('Ω')).toBe('');
+  });
+});
+
+describe('different parts of the default categories get different codes', () => {
+  const named = (slug: string, params: Record<string, unknown>) => {
+    const c = taxonomyLeaves().find((l) => l.slug === slug)!;
+    for (const k of Object.keys(params)) expect(c.fields.some((f) => f.key === k), `${slug}.${k}`).toBe(true);
+    return composeNaming({ categoryName: c.name, prefix: c.codePrefix, fields: c.fields, params });
+  };
+  it.each([
+    ['screws', { thread: 'M3', length: '10' }, { thread: 'M4', length: '20' }],
+    ['screws', { thread: 'M3', length: '10', head: 'Svasata' }, { thread: 'M3', length: '10', head: 'Cilindrica' }],
+    ['standoffs', { thread: 'M3', length: '10' }, { thread: 'M3', length: '15' }],
+    ['connectors', { type: 'JST-XH', pins: 4 }, { type: 'JST-PH', pins: 2 }],
+    ['terminal_blocks', { positions: 2, pitch: '5.08' }, { positions: 3, pitch: '5.08' }],
+    ['heat_shrink', { diameter: '2.5', ratio: '2:1' }, { diameter: '25', ratio: '2:1' }],
+    ['logic_ics', { family: '74HC', function: '595' }, { family: '74HC', function: '165' }],
+    ['dev_boards', { platform: 'ESP32' }, { platform: 'Arduino Uno' }],
+    ['displays', { resolution: '128x64' }, { resolution: '128x32' }],
+    ['fans', { size: '40x40x10' }, { size: '60x60x15' }],
+    ['batteries', { capacity: '2000mAh', form_factor: '18650' }, { capacity: '2000mAh', form_factor: '21700' }],
+  ])('%s %o / %o', (slug, a, b) => {
+    expect(named(slug, a).code).not.toBe(named(slug, b).code);
+  });
+  it('reads naturally', () => {
+    expect(named('screws', { thread: 'M3', length: '10 mm', head: 'Svasata', material: 'Inox' }).name).toMatch(/M3 10 mm Svasata Inox$/);
+    expect(named('terminal_blocks', { positions: 2, pitch: '5.08' }).code).toMatch(/-5\.08$/);
+  });
+  it('leaves out long descriptions, and includes the text a category requires', () => {
+    const fields = [{ key: 'type', type: 'STRING' }, { key: 'my_field', type: 'STRING', required: true }, { key: 'note', type: 'STRING' }];
+    const r = composeNaming({ categoryName: 'Valvole', prefix: 'V', fields, params: { type: 'x'.repeat(40), my_field: 'ECC83', note: 'bella' } });
+    expect(r).toEqual({ name: 'Valvole ECC83', code: 'V-ECC83' });
   });
 });

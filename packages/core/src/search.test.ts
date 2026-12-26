@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCategoryKeywords, parseSearchQuery } from './search.js';
+import { taxonomyLeaves } from './taxonomy.js';
 
 describe('parseSearchQuery', () => {
   it('parses "resistenza 10k 1% 0603"', () => {
@@ -20,7 +21,7 @@ describe('parseSearchQuery', () => {
 
   it('parses "buck converter 12V 5A"', () => {
     const q = parseSearchQuery('buck converter 12V 5A');
-    expect(q.category).toBe('buck_converter');
+    expect(q.category).toBe('buck_converters');
     expect(q.params.voltage).toBe(12);
     expect(q.params.current).toBe(5);
     // "converter" is a leftover word for full-text search
@@ -47,5 +48,28 @@ describe('parseSearchQuery', () => {
     expect(parseSearchQuery('isolatori', { categoryKeywords: keywords }).category).toBe('optocouplers');
     // without the map, the custom keyword is just free text
     expect(parseSearchQuery('quarzi').category).toBeUndefined();
+  });
+});
+
+describe('category words', () => {
+  const live = buildCategoryKeywords(taxonomyLeaves());
+  it.each([
+    ['regolatore 3.3V', 'ldo'], ['vite M3', 'screws'], ['motore 12V', 'motors'], ['pulsante', 'push_buttons'],
+    ['ventola', 'fans'], ['boost 5V', 'boost_converters'], ['triac', 'thyristors'], ['resistenza 10k', 'resistors'],
+  ])('"%s" is %s', (q, slug) => {
+    expect(parseSearchQuery(q, { categoryKeywords: live }).category).toBe(slug);
+  });
+  it('every built-in word leads to a category that exists', () => {
+    const slugs = new Set(taxonomyLeaves().map((c) => c.slug));
+    for (const word of ['regolatore', 'buck', 'boost', 'vite', 'cavo', 'fpga', 'memoria']) {
+      const found = parseSearchQuery(word).category;
+      if (found) expect(slugs.has(found), word).toBe(true);
+    }
+    expect(parseSearchQuery('fpga').text).toEqual(['fpga']);
+  });
+  it('a deleted category no longer captures its words', () => {
+    const without = buildCategoryKeywords(taxonomyLeaves().filter((c) => c.slug !== 'fans'));
+    const q = parseSearchQuery('ventola', { categoryKeywords: without });
+    expect([q.category, q.text]).toEqual([undefined, ['ventola']]);
   });
 });

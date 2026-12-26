@@ -17,6 +17,7 @@ import { getComponent } from '@/lib/api';
 import {
   categoryCodePrefix,
   composeNaming,
+  takesPrefix,
   validateParameters,
   type FieldTemplate,
 } from '@partengine/core';
@@ -163,7 +164,7 @@ export function ComponentEditor({
       const gen = composeNaming({
         categoryName: category.name,
         prefix,
-        fields: templates.map((f) => ({ key: f.key, type: f.type, unit: f.unit })),
+        fields: templates.map((f) => ({ key: f.key, type: f.type, unit: f.unit, required: f.required })),
         params: (c.parameters ?? {}) as Record<string, unknown>,
       });
       setNameTouched(c.name !== gen.name);
@@ -193,7 +194,7 @@ export function ComponentEditor({
       const { name: autoName, code: autoCode } = composeNaming({
         categoryName: category?.name,
         prefix: category?.codePrefix || categoryCodePrefix(category?.slug, category?.name),
-        fields: templates.map((f) => ({ key: f.key, type: f.type, unit: f.unit })),
+        fields: templates.map((f) => ({ key: f.key, type: f.type, unit: f.unit, required: f.required })),
         params,
       });
       if (!nameTouched) setName(autoName);
@@ -386,6 +387,13 @@ function Field({ label, err, hint, children }: { label: string; err?: string; hi
   );
 }
 
+/** What a typical value looks like, for the units where "4.7k" would be odd. */
+const UNIT_EXAMPLES: Record<string, string> = {
+  F: '100nF', H: '10µH', V: '3.3V', A: '500mA', W: '250mW', Hz: '16MHz', B: '16MB', Ah: '2000mAh', C: '30nC',
+  m: '1.5m', 'bit/s': '1Mbit/s', '%': '1%', 'ppm/°C': '50ppm/°C', nm: '620nm', mcd: '2000mcd',
+};
+const unitExample = (unit: string) => UNIT_EXAMPLES[unit] ?? (takesPrefix(unit) ? `4.7k${unit}` : `10${unit}`);
+
 function FieldInput({ field, value, onChange }: { field: FieldTemplate; value: unknown; onChange: (v: unknown) => void }) {
   if (field.type === 'BOOLEAN')
     return <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5" />;
@@ -399,7 +407,7 @@ function FieldInput({ field, value, onChange }: { field: FieldTemplate; value: u
   return (
     <input
       className={inp}
-      placeholder={field.type === 'QUANTITY' && field.unit ? `es. 4.7k${field.unit}` : ''}
+      placeholder={field.type === 'QUANTITY' && field.unit ? `es. ${unitExample(field.unit)}` : ''}
       value={String(value ?? '')}
       onChange={(e) => onChange(e.target.value)}
     />

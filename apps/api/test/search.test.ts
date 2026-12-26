@@ -87,4 +87,23 @@ describeDb('component search', () => {
     const stored = await ctx.prisma.component.findUniqueOrThrow({ where: { id: c.id } });
     expect(Object.keys(stored.parameters as object)).toEqual(['capacitance']);
   });
+
+  it('a supply voltage finds the parts whose range includes it', async () => {
+    await newComponent(ctx, { slug: 'microcontrollers', code: `MCU-${tag}`, name: `Micro ${tag}`, parameters: { voltage_min: '2', voltage_max: '3.6V' } });
+    expect(codes(await ctx.components.search({ q: `microcontrollore 3.3V ${tag}` } as never))).toEqual(['MCU']);
+    expect(codes(await ctx.components.search({ q: `microcontrollore 5V ${tag}` } as never))).toEqual([]);
+  });
+
+  it('a word that names a category still finds a part that only has it in the name', async () => {
+    await newComponent(ctx, { slug: 'drivers_interfaces', code: `DRV-${tag}`, name: `Driver motore ${tag}`, parameters: { function: 'H-bridge' } });
+    expect(codes(await ctx.components.search({ q: `motore ${tag}` } as never))).toEqual(['DRV']);
+  });
+
+  it('reads a range filter in the unit of its field', async () => {
+    await newComponent(ctx, { slug: 'batteries', code: `BAT-${tag}`, name: `Cella ${tag}`, parameters: { capacity: '2500mAh' } });
+    const find = (from: string, to: string) =>
+      ctx.components.search({ q: tag, categorySlug: 'batteries', ranges: [{ field: 'capacity', from, to }] } as never);
+    expect(codes(await find('2000mAh', '3Ah'))).toEqual(['BAT']);
+    expect(codes(await find('3000mAh', '4Ah'))).toEqual([]);
+  });
 });

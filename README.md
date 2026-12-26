@@ -81,8 +81,10 @@ Add new ones to `packages/core/src/taxonomy.ts`; nothing else is needed. At the
 next start every installation gets the ones it has never been offered
 (`DefaultCategory`), without touching the categories already there: the user's own
 win on the same slug or name, and a deleted one doesn't come back. Don't rename a
-released slug (it would be added as a new category), and note that parameters added
-to an existing default category only reach new installations.
+released slug (it would be added as a new category). Parameters added to an
+existing default category only reach new installations: for the others write a
+migration that leaves alone what the user changed, like
+`20261228000000_default_parameters`.
 
 ## Documentation
 

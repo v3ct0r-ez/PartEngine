@@ -62,6 +62,45 @@ function normalizeUnit(u: string): string {
   return u; // F, H, V, A, W, S already canonical
 }
 
+/** Other ways people write a unit, with their value in that unit. */
+const UNIT_ALIASES: Record<string, Record<string, number>> = {
+  'Ω': { '\u2126': 1, ohm: 1, ohms: 1 }, // U+2126 OHM SIGN looks the same
+  Hz: { 'S/s': 1, sps: 1 },
+  B: { byte: 1, bit: 1 / 8, b: 1 / 8 }, // memories are often sold in Mbit
+  'bit/s': { bps: 1, 'b/s': 1 },
+  'ppm/°C': { 'ppm/C': 1, 'ppm/K': 1, ppm: 1 },
+};
+
+/** Units that don't take an SI prefix: 0.5% is not "500m%". */
+const PLAIN_UNITS = new Set(['%', 'ppm', 'ppm/°C', '°C', 'dB', 'dBm', 'rpm', 'giri', 'bit']);
+const PREFIXED_UNIT_RE = /^([pnuµμmkMG])(Hz|Ω|ohm|F|H|V|A|W|S|m|s|g|cd|Ah|Wh|B|C|N|J|Pa|bit\/s)$/;
+
+/** "mcd" → { mult: 1e-3, base: "cd" }; null if the unit has no prefix of its own. */
+function splitPrefixedUnit(unit: string): { mult: number; base: string } | null {
+  const m = PREFIXED_UNIT_RE.exec(unit);
+  return m ? { mult: SI_PREFIXES[m[1]], base: m[2] } : null;
+}
+
+/** Whether values in this unit are written with SI prefixes ("4.7kΩ" but "2000mcd"). */
+export function takesPrefix(unit: string): boolean {
+  return !PLAIN_UNITS.has(unit) && !splitPrefixedUnit(unit);
+}
+
+/**
+ * Split "kΩ" / "mAh" / "Mbit" into prefix + unit, given the unit of the field.
+ * Single letters are case-sensitive ("b" is a bit, "B" a byte).
+ */
+function peelExpected(rest: string, expected: string): { prefix: string; factor: number } | null {
+  const names = Object.entries({ [expected]: 1, ...UNIT_ALIASES[expected] }).sort((a, b) => b[0].length - a[0].length);
+  for (const [name, factor] of names) {
+    const hit = name.length > 1 ? rest.toLowerCase().endsWith(name.toLowerCase()) : rest.endsWith(name);
+    if (!hit) continue;
+    const prefix = rest.slice(0, rest.length - name.length).trim();
+    if (SI_PREFIXES[prefix] !== undefined && prefix !== 'R') return { prefix, factor };
+  }
+  return null;
+}
+
 // Sort recognised unit symbols longest-first so "Hz" wins over a stray "H".
 const UNIT_SYMBOLS_SORTED = [...UNIT_SYMBOLS].sort((a, b) => b.length - a.length);
 
@@ -81,7 +120,7 @@ export function parseQuantity(input: string, expectedUnit?: string): Quantity | 
   if (raw === '') return null;
 
   // Normalise decimal comma (European notation) → dot.
-  const s = raw.replace(/,/g, '.');
+  const s = raw.replace(/,/g, '.').replace(/^(±|\+\/-)\s*/, '');
 
   // 1) EIA notation (4k7, 4R7, 2M2 …)
   const eia = EIA_RE.exec(s);
@@ -104,6 +143,16 @@ export function parseQuantity(input: string, expectedUnit?: string): Quantity | 
 
   let rest = m[2].trim();
   let unit = expectedUnit;
+
+  // The field's own unit first: it says how to read "2000mAh", "16MB" or "2m".
+  if (expectedUnit && rest) {
+    const own = peelExpected(rest, expectedUnit);
+    if (own) return { magnitude: value * SI_PREFIXES[own.prefix] * own.factor, unit, raw };
+    // "0.5A" in a field in mA, "1.5µm" in one in nm.
+    const scaled = splitPrefixedUnit(expectedUnit);
+    const base = scaled && peelExpected(rest, scaled.base);
+    if (base) return { magnitude: (value * SI_PREFIXES[base.prefix] * base.factor) / scaled.mult, unit, raw };
+  }
 
   // Peel a trailing unit symbol off, if present.
   for (const u of UNIT_SYMBOLS_SORTED) {
@@ -151,9 +200,11 @@ export function sortByEngineeringValue<T>(
 /**
  * Format a base-unit magnitude back into a human engineering string, choosing
  * the prefix that keeps the mantissa in [1, 1000).  formatEngineering(4700,'Ω') → "4.7kΩ".
+ * Units that take no prefix stay as they are: "2000mcd", "0.5%".
  */
 export function formatEngineering(magnitude: number, unit = '', maxFractionDigits = 3): string {
   if (magnitude === 0) return `0${unit}`;
+  if (!takesPrefix(unit)) return `${Number(magnitude.toFixed(maxFractionDigits))}${unit}`;
   const sign = magnitude < 0 ? '-' : '';
   const abs = Math.abs(magnitude);
   for (const [prefix, mult] of PREFERRED_PREFIXES) {

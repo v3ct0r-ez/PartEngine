@@ -6,6 +6,7 @@ import {
   projectParameters,
   validateParameters,
   type FieldTemplate,
+  type SearchQuery,
 } from '@partengine/core';
 import { Prisma } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -220,6 +221,17 @@ export class ComponentsService {
    */
   async search(dto: SearchComponentsDto) {
     const parsed = parseSearchQuery(dto.q ?? '', { categoryKeywords: await this.categoryKeywords() });
+    const result = await this.searchParsed(dto, parsed);
+    // A word can name a category and still be part of a name ("driver motore"):
+    // if reading it as a category finds nothing, look for the words as written.
+    if (result.items.length === 0 && parsed.category && !dto.categorySlug) {
+      const words = String(dto.q).trim().split(/\s+/);
+      return this.searchParsed(dto, { params: {}, text: words });
+    }
+    return result;
+  }
+
+  private async searchParsed(dto: SearchComponentsDto, parsed: SearchQuery) {
     const take = Math.min(dto.limit ?? 50, 200);
 
     const where: Prisma.ComponentWhereInput = { deletedAt: null };
@@ -230,7 +242,7 @@ export class ComponentsService {
     if (parsed.footprint) where.footprint = { equals: parsed.footprint, mode: 'insensitive' };
 
     // Structured numeric parameters become projection filters.
-    const paramFilters: Prisma.ComponentParameterValueListRelationFilter[] = [];
+    const paramFilters: Prisma.ComponentWhereInput[] = [];
     // Matched with a tiny relative tolerance, not exact equality: the parsed
     // value is a float (e.g. "100n" → 1.0000000000000001e-7) while the column
     // holds the exact decimal, so `=` would miss it.
@@ -238,29 +250,51 @@ export class ComponentsService {
       const v = Number(value);
       if (!Number.isFinite(v)) continue;
       const eps = Math.abs(v) * 1e-6;
-      paramFilters.push({
-        some: {
-          fieldKey: key,
-          numeric: { gte: (v - eps) as unknown as Prisma.Decimal, lte: (v + eps) as unknown as Prisma.Decimal },
-        },
-      });
+      const from = (v - eps) as unknown as Prisma.Decimal;
+      const to = (v + eps) as unknown as Prisma.Decimal;
+      const exact: Prisma.ComponentWhereInput = {
+        parameterValues: { some: { fieldKey: key, numeric: { gte: from, lte: to } } },
+      };
+      // "3.3V" also finds the parts that work from 2 V to 3.6 V.
+      const within: Prisma.ComponentWhereInput = {
+        AND: [
+          { parameterValues: { some: { fieldKey: 'voltage_min', numeric: { lte: to } } } },
+          { parameterValues: { some: { fieldKey: 'voltage_max', numeric: { gte: from } } } },
+        ],
+      };
+      paramFilters.push(key === 'voltage' ? { OR: [exact, within] } : exact);
     }
 
-    // Explicit range filters from the UI (already in base SI units).
+    // Explicit range filters from the UI, read in the unit of their field.
+    const units = new Map<string, string>();
+    if (dto.ranges?.length) {
+      const fields = await this.prisma.categoryField.findMany({
+        where: {
+          key: { in: dto.ranges.map((r) => r.field) },
+          unit: { not: null },
+          ...(categorySlug ? { category: { slug: categorySlug } } : {}),
+        },
+        select: { key: true, unit: true },
+      });
+      for (const f of fields) if (f.unit) units.set(f.key, f.unit);
+    }
     for (const range of dto.ranges ?? []) {
-      const from = range.from != null ? parseQuantity(String(range.from))?.magnitude : undefined;
-      const to = range.to != null ? parseQuantity(String(range.to))?.magnitude : undefined;
+      const unit = units.get(range.field);
+      const from = range.from != null ? parseQuantity(String(range.from), unit)?.magnitude : undefined;
+      const to = range.to != null ? parseQuantity(String(range.to), unit)?.magnitude : undefined;
       paramFilters.push({
-        some: {
-          fieldKey: range.field,
-          numeric: {
-            gte: from as unknown as Prisma.Decimal,
-            lte: to as unknown as Prisma.Decimal,
+        parameterValues: {
+          some: {
+            fieldKey: range.field,
+            numeric: {
+              gte: from as unknown as Prisma.Decimal,
+              lte: to as unknown as Prisma.Decimal,
+            },
           },
         },
       });
     }
-    if (paramFilters.length) where.AND = paramFilters.map((parameterValues) => ({ parameterValues }));
+    if (paramFilters.length) where.AND = paramFilters;
 
     // Leftover words: EVERY word must appear somewhere (name, MPN, code, tags or
     // aliases), in any order — "stm32 lqfp" finds "STM32F103 … LQFP48".

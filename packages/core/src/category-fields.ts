@@ -50,7 +50,7 @@ export const CATEGORY_TEMPLATES: CategoryTemplate[] = [
         type: 'ENUM',
         options: ['Thick Film', 'Thin Film', 'Metal Film', 'Wirewound', 'Carbon'],
       },
-      { key: 'footprint', label: 'Footprint', type: 'ENUM', options: [...FOOTPRINTS_SMD, 'Axiale'] },
+      { key: 'footprint', label: 'Footprint', type: 'ENUM', options: [...FOOTPRINTS_SMD, 'Assiale'] },
       { key: 'mount', label: 'Tipo', type: 'ENUM', options: ['SMD', 'THT'] },
       { key: 'tempCoefficient', label: 'Coeff. termico', type: 'QUANTITY', unit: 'ppm/°C' },
       { key: 'series', label: 'Serie', type: 'ENUM', options: RESISTOR_SERIES },

@@ -27,8 +27,10 @@ const ST = (key: string, label: string): FieldTemplate => ({ key, label, type: '
 const NU = (key: string, label: string): FieldTemplate => ({ key, label, type: 'NUMBER' });
 const BO = (key: string, label: string): FieldTemplate => ({ key, label, type: 'BOOLEAN' });
 
-const FOOTPRINT = ['0201', '0402', '0603', '0805', '1206', '1210', '2010', '2512', 'Axiale'];
+const FOOTPRINT = ['0201', '0402', '0603', '0805', '1206', '1210', '1812', '2010', '2512', 'Assiale', 'Radiale'];
 const MOUNT = ['SMD', 'THT'];
+// Chips and modules work over a range, not at one voltage.
+const SUPPLY = [Q('voltage_min', 'Tensione min', 'V'), Q('voltage_max', 'Tensione max', 'V')];
 
 export const TAXONOMY: TaxonomyGroup[] = [
   {
@@ -42,25 +44,26 @@ export const TAXONOMY: TaxonomyGroup[] = [
         EN('footprint', 'Footprint', FOOTPRINT), EN('series', 'Serie', ['E6', 'E12', 'E24', 'E48', 'E96', 'E192']) ] },
       { slug: 'trimmers', name: 'Trimmer', codePrefix: 'RV', fields: [
         Q('resistance', 'Valore', 'Ω', true), Q('tolerance', 'Tolleranza', '%'), Q('power', 'Potenza', 'W'),
-        NU('turns', 'Giri'), EN('mount', 'Montaggio', MOUNT) ] },
+        NU('turns', 'Giri'), EN('mount', 'Montaggio', MOUNT), ST('package', 'Formato') ] },
       { slug: 'potentiometers', name: 'Potenziometri', codePrefix: 'RV', fields: [
         Q('resistance', 'Valore', 'Ω', true), EN('taper', 'Curva', ['Lineare', 'Logaritmica']),
         Q('power', 'Potenza', 'W'), NU('turns', 'Giri') ] },
       { slug: 'capacitors', name: 'Condensatori', codePrefix: 'C', fields: [
         Q('capacitance', 'Capacità', 'F', true), Q('voltage', 'Tensione', 'V'), Q('tolerance', 'Tolleranza', '%'),
-        EN('dielectric', 'Dielettrico', ['C0G', 'NP0', 'X5R', 'X7R', 'X8R', 'Y5V', 'Elettrolitico', 'Tantalio', 'Film', 'Mica']),
+        EN('dielectric', 'Dielettrico', ['C0G', 'NP0', 'X5R', 'X7R', 'X8R', 'Y5V', 'Elettrolitico', 'Tantalio', 'Film', 'Mica', 'Supercondensatore']),
         Q('esr', 'ESR', 'Ω'), Q('ripple_current', 'Corrente ripple', 'A'), BO('polarized', 'Polarizzato'),
-        EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', FOOTPRINT) ] },
+        EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', [...FOOTPRINT, 'Case A', 'Case B', 'Case C', 'Case D']) ] },
       { slug: 'inductors', name: 'Induttori', codePrefix: 'L', fields: [
-        Q('inductance', 'Induttanza', 'H', true), Q('current_rated', 'Corrente nominale', 'A'),
+        Q('inductance', 'Induttanza', 'H', true), Q('tolerance', 'Tolleranza', '%'), Q('current_rated', 'Corrente nominale', 'A'),
         Q('current_saturation', 'Corrente saturazione', 'A'), Q('dcr', 'DCR', 'Ω'), BO('shielded', 'Schermato'),
-        Q('srf', 'Freq. autorisonanza', 'Hz') ] },
+        Q('srf', 'Freq. autorisonanza', 'Hz'), EN('mount', 'Montaggio', MOUNT), ST('package', 'Formato') ] },
       { slug: 'transformers', name: 'Trasformatori', codePrefix: 'T', fields: [
         Q('power', 'Potenza', 'W'), Q('primary_voltage', 'Tensione primario', 'V'),
-        Q('secondary_voltage', 'Tensione secondario', 'V'), ST('turns_ratio', 'Rapporto spire'),
+        Q('secondary_voltage', 'Tensione secondario', 'V'), Q('secondary_current', 'Corrente secondario', 'A'), ST('turns_ratio', 'Rapporto spire'),
         Q('isolation_voltage', 'Tensione isolamento', 'V') ] },
       { slug: 'ferrites', name: 'Ferriti', codePrefix: 'FB', fields: [
-        Q('impedance', 'Impedenza @100MHz', 'Ω'), Q('current_rated', 'Corrente nominale', 'A'), Q('dcr', 'DCR', 'Ω') ] },
+        Q('impedance', 'Impedenza @100MHz', 'Ω'), Q('current_rated', 'Corrente nominale', 'A'), Q('dcr', 'DCR', 'Ω'),
+        EN('footprint', 'Footprint', FOOTPRINT) ] },
     ],
   },
   {
@@ -68,7 +71,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
     name: 'Semiconduttori',
     categories: [
       { slug: 'diodes', name: 'Diodi', codePrefix: 'D', fields: [
-        EN('type', 'Tipo', ['Standard', 'Raddrizzatore', 'Zener', 'Schottky', 'TVS', 'Fast', 'Varicap'], true),
+        EN('type', 'Tipo', ['Standard', 'Segnale', 'Raddrizzatore', 'Zener', 'Schottky', 'TVS', 'Fast', 'Varicap'], true),
         Q('vf', 'Tensione diretta Vf', 'V'), Q('if_forward', 'Corrente diretta If', 'A'),
         Q('vr_reverse', 'Tensione inversa Vr', 'V'), Q('vz_zener', 'Tensione Zener Vz', 'V'),
         Q('power', 'Potenza', 'W'), ST('package', 'Package') ] },
@@ -76,7 +79,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
         EN('color', 'Colore', ['Rosso', 'Verde', 'Blu', 'Bianco', 'Giallo', 'Arancione', 'RGB', 'IR', 'UV']),
         Q('vf', 'Tensione diretta', 'V'), Q('if_forward', 'Corrente diretta', 'A'),
         Q('luminous_intensity', 'Intensità luminosa', 'mcd'), Q('wavelength', 'Lunghezza d\'onda', 'nm'),
-        EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', FOOTPRINT) ] },
+        EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', [...FOOTPRINT, '2835', '3528', '5050', '3 mm', '5 mm', '10 mm']) ] },
       { slug: 'bjts', name: 'Transistor BJT', codePrefix: 'Q', fields: [
         EN('type', 'Tipo', ['NPN', 'PNP'], true), Q('vceo', 'VCEO', 'V'), Q('ic', 'Corrente IC', 'A'),
         NU('hfe', 'hFE'), Q('ft', 'Freq. transizione', 'Hz'), Q('power', 'Potenza', 'W'), ST('package', 'Package') ] },
@@ -85,7 +88,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
         Q('rds_on', 'RDS(on)', 'Ω'), Q('vgs_th', 'VGS(th)', 'V'), Q('gate_charge', 'Carica gate', 'C'),
         Q('power', 'Potenza', 'W'), BO('logic_level', 'Logic level'), ST('package', 'Package') ] },
       { slug: 'thyristors', name: 'TRIAC / SCR', codePrefix: 'Q', fields: [
-        EN('type', 'Tipo', ['TRIAC', 'SCR'], true), Q('vdrm', 'VDRM', 'V'), Q('it_rms', 'Corrente IT(rms)', 'A'),
+        EN('type', 'Tipo', ['TRIAC', 'SCR', 'DIAC'], true), Q('vdrm', 'VDRM', 'V'), Q('it_rms', 'Corrente IT(rms)', 'A'),
         Q('igt', 'Corrente gate IGT', 'A'), ST('package', 'Package') ] },
     ],
   },
@@ -94,28 +97,28 @@ export const TAXONOMY: TaxonomyGroup[] = [
     name: 'Circuiti integrati',
     categories: [
       { slug: 'logic_ics', name: 'Logica digitale', codePrefix: 'U', fields: [
-        ST('family', 'Famiglia'), ST('function', 'Funzione'), Q('voltage', 'Tensione', 'V'),
+        ST('family', 'Famiglia'), ST('function', 'Funzione'), ...SUPPLY,
         NU('channels', 'Canali'), ST('package', 'Package') ] },
       { slug: 'microcontrollers', name: 'Microcontrollori', codePrefix: 'IC', fields: [
         ST('family', 'Famiglia'), ST('core', 'Core'), Q('flash', 'Flash', 'B'), Q('ram', 'RAM', 'B'),
         Q('eeprom', 'EEPROM', 'B'), NU('pins', 'Numero pin'), Q('frequency', 'Frequenza', 'Hz'),
-        ST('interfaces', 'Interfacce'), Q('voltage', 'Tensione', 'V'), ST('package', 'Package') ] },
+        ST('interfaces', 'Interfacce'), ...SUPPLY, ST('package', 'Package') ] },
       { slug: 'memories', name: 'Memorie', codePrefix: 'U', fields: [
         EN('type', 'Tipo', ['Flash', 'EEPROM', 'SRAM', 'DRAM', 'FRAM', 'NAND', 'NOR'], true),
         Q('capacity', 'Capacità', 'B'), EN('interface', 'Interfaccia', ['I2C', 'SPI', 'QSPI', 'Parallel', 'OneWire']),
-        Q('voltage', 'Tensione', 'V'), ST('package', 'Package') ] },
+        ...SUPPLY, ST('package', 'Package') ] },
       { slug: 'op_amps', name: 'Amplificatori operazionali', codePrefix: 'U', fields: [
         NU('channels', 'Canali'), Q('gbw', 'Banda guadagno', 'Hz'), ST('slew_rate', 'Slew rate'),
-        Q('supply_voltage', 'Tensione alim.', 'V'), Q('input_offset', 'Offset ingresso', 'V'), ST('package', 'Package') ] },
+        ...SUPPLY, Q('input_offset', 'Offset ingresso', 'V'), ST('package', 'Package') ] },
       { slug: 'drivers_interfaces', name: 'Driver e interfacce', codePrefix: 'U', fields: [
-        ST('function', 'Funzione'), NU('channels', 'Canali'), Q('voltage', 'Tensione', 'V'),
-        Q('data_rate', 'Data rate', 'Hz'), ST('package', 'Package') ] },
+        ST('function', 'Funzione'), NU('channels', 'Canali'), ...SUPPLY,
+        Q('data_rate', 'Velocità dati', 'bit/s'), ST('package', 'Package') ] },
       { slug: 'adc', name: 'Convertitori ADC', codePrefix: 'U', fields: [
         NU('resolution', 'Risoluzione (bit)'), NU('channels', 'Canali'), Q('sample_rate', 'Sample rate', 'Hz'),
-        EN('interface', 'Interfaccia', ['I2C', 'SPI', 'Parallel']), Q('voltage', 'Tensione', 'V'), ST('package', 'Package') ] },
+        EN('interface', 'Interfaccia', ['I2C', 'SPI', 'Parallel']), ...SUPPLY, ST('package', 'Package') ] },
       { slug: 'dac', name: 'Convertitori DAC', codePrefix: 'U', fields: [
         NU('resolution', 'Risoluzione (bit)'), NU('channels', 'Canali'), Q('settling_time', 'Settling time', 's'),
-        EN('interface', 'Interfaccia', ['I2C', 'SPI', 'Parallel']), Q('voltage', 'Tensione', 'V'), ST('package', 'Package') ] },
+        EN('interface', 'Interfaccia', ['I2C', 'SPI', 'Parallel']), ...SUPPLY, ST('package', 'Package') ] },
     ],
   },
   {
@@ -145,7 +148,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
         NU('cells', 'Celle'), EN('chemistry', 'Chimica', ['Li-ion', 'LiPo', 'LiFePO4', 'NiMH']),
         Q('charge_current', 'Corrente carica', 'A'), Q('voltage', 'Tensione', 'V'), ST('package', 'Package') ] },
       { slug: 'batteries', name: 'Batterie e accumulatori', codePrefix: 'BT', fields: [
-        EN('chemistry', 'Chimica', ['Li-ion', 'LiPo', 'LiFePO4', 'NiMH', 'Alcalina', 'Piombo']),
+        EN('chemistry', 'Chimica', ['Li-ion', 'LiPo', 'LiFePO4', 'NiMH', 'NiCd', 'Alcalina', 'Litio primaria', 'Piombo']),
         Q('voltage', 'Tensione', 'V'), Q('capacity', 'Capacità', 'Ah'), BO('rechargeable', 'Ricaricabile'),
         ST('form_factor', 'Formato') ] },
     ],
@@ -160,7 +163,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
         Q('voltage_rating', 'Tensione nominale', 'V') ] },
       { slug: 'terminal_blocks', name: 'Morsettiere', codePrefix: 'X', fields: [
         NU('positions', 'Posizioni'), ST('pitch', 'Passo'), Q('current_rating', 'Corrente nominale', 'A'),
-        ST('wire_gauge', 'Sezione cavo') ] },
+        Q('voltage_rating', 'Tensione nominale', 'V'), ST('wire_gauge', 'Sezione cavo'), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'cables', name: 'Cavi', codePrefix: 'W', fields: [
         NU('conductors', 'Conduttori'), ST('gauge', 'Sezione (AWG)'), Q('length', 'Lunghezza', 'm'),
         BO('shielded', 'Schermato'), Q('voltage_rating', 'Tensione nominale', 'V') ] },
@@ -173,18 +176,18 @@ export const TAXONOMY: TaxonomyGroup[] = [
     name: 'Sensori e moduli',
     categories: [
       { slug: 'sensors', name: 'Sensori', codePrefix: 'SEN', fields: [
-        EN('measurand', 'Grandezza', ['Temperatura', 'Umidità', 'Pressione', 'Luce', 'Movimento', 'Corrente', 'Gas', 'Distanza', 'IMU', 'Hall']),
+        EN('measurand', 'Grandezza', ['Temperatura', 'Umidità', 'Pressione', 'Luce', 'Movimento', 'Corrente', 'Gas', 'Distanza', 'IMU', 'Hall', 'Tensione', 'Suono', 'Peso', 'Vibrazione', 'Livello']),
         EN('interface', 'Interfaccia', ['Analogico', 'I2C', 'SPI', 'UART', 'PWM', '1-Wire']),
-        Q('voltage', 'Tensione', 'V'), ST('range', 'Range'), ST('accuracy', 'Accuratezza') ] },
+        ...SUPPLY, ST('range', 'Range'), ST('accuracy', 'Accuratezza') ] },
       { slug: 'wireless_modules', name: 'Moduli wireless', codePrefix: 'MOD', fields: [
-        EN('protocol', 'Protocollo', ['WiFi', 'Bluetooth', 'BLE', 'LoRa', 'Zigbee', 'NRF24', 'Sub-GHz']),
+        EN('protocol', 'Protocollo', ['WiFi', 'Bluetooth', 'BLE', 'LoRa', 'Zigbee', 'NRF24', 'Sub-GHz', 'RFID/NFC']),
         Q('frequency', 'Frequenza', 'Hz'), EN('interface', 'Interfaccia', ['UART', 'SPI', 'I2C', 'USB']),
-        Q('voltage', 'Tensione', 'V'), ST('tx_power', 'Potenza TX') ] },
+        ...SUPPLY, ST('tx_power', 'Potenza TX') ] },
       { slug: 'gps_gsm_modules', name: 'Moduli GPS/GSM', codePrefix: 'MOD', fields: [
         EN('type', 'Tipo', ['GPS', 'GSM', 'GPRS', 'LTE', 'NB-IoT', 'GNSS']),
-        EN('interface', 'Interfaccia', ['UART', 'USB', 'SPI']), Q('voltage', 'Tensione', 'V') ] },
+        EN('interface', 'Interfaccia', ['UART', 'USB', 'SPI']), ...SUPPLY ] },
       { slug: 'dev_boards', name: 'Schede di sviluppo', codePrefix: 'DEV', fields: [
-        ST('platform', 'Piattaforma'), ST('mcu', 'MCU'), ST('connectivity', 'Connettività'), Q('voltage', 'Tensione', 'V') ] },
+        ST('platform', 'Piattaforma'), ST('mcu', 'MCU'), ST('connectivity', 'Connettività'), ...SUPPLY ] },
     ],
   },
   {
@@ -206,17 +209,18 @@ export const TAXONOMY: TaxonomyGroup[] = [
     categories: [
       { slug: 'relays', name: 'Relè', codePrefix: 'K', fields: [
         Q('coil_voltage', 'Tensione bobina', 'V'), Q('contact_current', 'Corrente contatti', 'A'),
-        Q('contact_voltage', 'Tensione contatti', 'V'), EN('contacts', 'Contatti', ['SPST', 'SPDT', 'DPST', 'DPDT']),
+        Q('contact_voltage', 'Tensione contatti', 'V'), EN('contacts', 'Contatti', ['SPST', 'SPDT', 'DPST', 'DPDT', '3PDT', '4PDT']),
         EN('type', 'Tipo', ['Meccanico', 'SSR']), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'switches', name: 'Interruttori', codePrefix: 'S', fields: [
         EN('type', 'Tipo', ['Toggle', 'Slide', 'Rocker', 'Rotary', 'DIP']), NU('poles', 'Poli'),
         Q('current_rating', 'Corrente nominale', 'A'), Q('voltage_rating', 'Tensione nominale', 'V'), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'push_buttons', name: 'Pulsanti', codePrefix: 'S', fields: [
         EN('type', 'Tipo', ['Tattile', 'Momentaneo', 'Bistabile']), Q('current_rating', 'Corrente nominale', 'A'),
-        ST('actuation_force', 'Forza attuazione'), EN('mount', 'Montaggio', MOUNT) ] },
+        ST('dimensions', 'Dimensioni'), ST('actuation_force', 'Forza attuazione'), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'fuses', name: 'Fusibili', codePrefix: 'F', fields: [
         Q('current_rating', 'Corrente nominale', 'A'), Q('voltage_rating', 'Tensione nominale', 'V'),
-        EN('type', 'Tipo', ['Rapido', 'Ritardato', 'PTC resettabile']), EN('mount', 'Montaggio', MOUNT) ] },
+        EN('type', 'Tipo', ['Rapido', 'Ritardato', 'PTC resettabile']),
+        EN('form_factor', 'Formato', ['5x20 mm', '6.3x32 mm', 'Lama', 'SMD', 'Radiale']), EN('mount', 'Montaggio', MOUNT) ] },
     ],
   },
   {
@@ -249,6 +253,8 @@ export const TAXONOMY: TaxonomyGroup[] = [
         EN('material', 'Materiale', ['Ottone', 'Nylon', 'Acciaio', 'Inox']), ST('thread', 'Filettatura'), ST('length', 'Lunghezza') ] },
       { slug: 'screws', name: 'Viteria', codePrefix: 'SCR', fields: [
         ST('type', 'Tipo'), ST('thread', 'Filettatura'), ST('length', 'Lunghezza'),
+        EN('head', 'Testa', ['Cilindrica', 'Svasata', 'Bombata', 'Esagonale', 'Senza testa']),
+        EN('drive', 'Impronta', ['Croce', 'Taglio', 'Brugola', 'Torx', 'Esagonale']),
         EN('material', 'Materiale', ['Acciaio', 'Inox', 'Nylon', 'Ottone']) ] },
       { slug: 'heat_shrink', name: 'Guaine termorestringenti', codePrefix: 'HST', fields: [
         ST('diameter', 'Diametro'), ST('ratio', 'Rapporto restringimento'), ST('color', 'Colore'), ST('material', 'Materiale') ] },

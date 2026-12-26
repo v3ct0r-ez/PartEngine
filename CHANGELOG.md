@@ -19,8 +19,20 @@ All notable changes to PartEngine are documented here. Versions follow
 - **Esporta magazzino**: nuovo pulsante in Impostazioni che salva tutto (dati, utenti e allegati) in
   un unico file, per esempio prima di formattare il PC. "Importa" lo ripristina, anche dalla
   schermata del primo avvio.
+- **Parametri delle categorie predefinite** rivisti, anche nei magazzini esistenti: tensione minima e
+  massima per integrati, sensori e moduli; formato per induttori, ferriti, trimmer e fusibili; testa e
+  impronta per le viti; più scelte per LED, condensatori, batterie, diodi, sensori, relè e moduli
+  wireless.
+- **Ricerca**: riconosce più parole ("vite", "motore", "pulsante", "cavo", "triac"…) e "3.3V" trova
+  anche i componenti che funzionano da 2 a 3.6 V.
 
 ### Correzioni
+- Valori scritti nel modo consueto, prima rifiutati: 2000mAh, 16MB, 1%, ±5%, 620nm, 30nC, 1Mbps, 10mm.
+- Nome e codice automatici distinguono anche viti, connettori, morsettiere, distanziali, guaine,
+  display, schede e gli altri componenti descritti a parole: prima due viti diverse ricevevano lo
+  stesso codice e la seconda non si poteva salvare. I codici già assegnati non cambiano.
+- Le unità senza multipli si leggono bene: 2000mcd e 1550nm, non più "2kmcd" e "1.55knm".
+- La ricerca di "regolatore" non trovava nulla.
 - Se il download di un aggiornamento fallisce, l'app lo segnala e permette di riprovare: prima
   l'avviso spariva senza spiegazioni.
 - I parametri aggiunti a una categoria restano nell'ordine in cui li inserisci: prima l'ordine poteva
@@ -34,7 +46,10 @@ All notable changes to PartEngine are documented here. Versions follow
 ### Note
 - Le nuove categorie predefinite delle prossime versioni arriveranno anche ai magazzini esistenti:
   si aggiungono solo quelle mancanti e le tue non vengono toccate.
-- Database: aggiunta una tabella di servizio, in automatico al primo avvio.
+- I parametri predefiniti che hai modificato restano come li hai lasciati, e quelli che contengono
+  dati non vengono tolti: per esempio "Tensione", se l'hai già usata, resta accanto a minima e massima.
+- Database: aggiunta una tabella di servizio e aggiornati i parametri predefiniti, in automatico al
+  primo avvio.
 
 ## [1.0.1] — 2026-12-26
 

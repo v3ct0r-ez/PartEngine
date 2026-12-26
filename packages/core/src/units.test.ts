@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { taxonomyLeaves } from './taxonomy.js';
 import {
   compareQuantities,
   formatEngineering,
@@ -84,5 +85,40 @@ describe('formatEngineering', () => {
     expect(formatEngineering(1_000_000, 'Ω')).toBe('1MΩ');
     expect(formatEngineering(100e-9, 'F')).toBe('100nF');
     expect(formatEngineering(0, 'Ω')).toBe('0Ω');
+  });
+});
+
+describe('values written the usual way, given the unit of the field', () => {
+  it.each([
+    ['2000mAh', 'Ah', 2], ['2.5 Ah', 'Ah', 2.5], ['2500m', 'Ah', 2.5],
+    ['16MB', 'B', 16e6], ['256KB', 'B', 256e3], ['256kB', 'B', 256e3], ['4Mbit', 'B', 0.5e6], ['4Mb', 'B', 0.5e6],
+    ['1%', '%', 1], ['±5 %', '%', 5], ['+/-10%', '%', 10], ['0,5', '%', 0.5],
+    ['620nm', 'nm', 620], ['1.55µm', 'nm', 1550], ['2000mcd', 'mcd', 2000], ['2cd', 'mcd', 2000],
+    ['30nC', 'C', 30e-9], ['2m', 'm', 2], ['10mm', 'm', 0.01], ['20m', 'A', 0.02], ['20mA', 'A', 0.02],
+    ['1Mbps', 'bit/s', 1e6], ['1 Mbit/s', 'bit/s', 1e6], ['1M', 'bit/s', 1e6], ['100ksps', 'Hz', 1e5],
+    ['100ppm', 'ppm/°C', 100], ['50ppm/°C', 'ppm/°C', 50], ['10k\u2126', 'Ω', 1e4], ['4k7', 'Ω', 4700],
+  ])('%s in %s', (raw, unit, expected) => {
+    expect(parseQuantity(raw, unit)?.magnitude).toBeCloseTo(expected, 12);
+  });
+
+  it('still refuses what is not a value', () => {
+    for (const raw of ['abc', '12xyz', '5 pippo%']) expect(parseQuantity(raw, '%'), raw).toBeNull();
+  });
+
+  it('does not put a prefix on units that take none', () => {
+    expect(formatEngineering(2000, 'mcd')).toBe('2000mcd');
+    expect(formatEngineering(1550, 'nm')).toBe('1550nm');
+    expect(formatEngineering(0.5, '%')).toBe('0.5%');
+    expect(formatEngineering(2.5, 'Ah')).toBe('2.5Ah');
+  });
+
+  it('what is shown can be typed back, for every unit of the default categories', () => {
+    const units = new Set(taxonomyLeaves().flatMap((c) => c.fields).flatMap((f) => (f.type === 'QUANTITY' ? [f.unit!] : [])));
+    for (const unit of units) {
+      for (const value of [0.05, 0.5, 1, 47, 2000, 1.5e6]) {
+        const shown = formatEngineering(value, unit);
+        expect(parseQuantity(shown, unit)?.magnitude, `${shown} (${unit})`).toBeCloseTo(value, 6);
+      }
+    }
   });
 });

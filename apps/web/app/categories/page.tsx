@@ -35,14 +35,14 @@ const TIP = {
   prefix: 'Le lettere con cui iniziano i codici automatici dei componenti: Y → Y-16MHZ-HC49. Usa la sigla degli schemi elettrici: R resistori, C condensatori, L induttori, D diodi, Q transistor, U integrati, J connettori, K relè, Y quarzi. Più categorie possono avere lo stesso prefisso.',
   label: 'Il nome del parametro che vedi nella scheda del componente e nei filtri, es. Frequenza.',
   key: 'Identificativo interno del parametro, non modificabile dopo. Viene proposto dall’etichetta; se un’altra categoria ha già lo stesso parametro, viene ripresa la sua chiave, così la ricerca li tratta allo stesso modo.\nPer il contenitore usa footprint o package: sono le chiavi che riempiono la colonna Footprint.',
-  type: 'Quantità con unità: valori come 10k, 100nF, 16MHz. Si filtra per intervallo.\nNumero: senza unità, es. numero di pin.\nElenco: scelta tra valori fissi, es. SMD, THT.\nTesto breve / Testo: testo libero.\nSì/No: casella da spuntare.\n\nQuantità ed elenchi entrano nel nome e nel codice automatici dei componenti.',
-  unit: 'L’unità di base, senza prefissi: Ω, F, H, V, A, W, Hz (oppure %, °C, mm…). Scrivi A e non mA: quando compili il componente puoi scrivere 100m o 100mA e il valore viene convertito.',
+  type: 'Quantità con unità: valori come 10k, 100nF, 16MHz. Si filtra per intervallo.\nNumero: senza unità, es. numero di pin.\nElenco: scelta tra valori fissi, es. SMD, THT.\nTesto breve / Testo: testo libero.\nSì/No: casella da spuntare.\n\nQuantità ed elenchi entrano nel nome e nel codice automatici dei componenti; testi e numeri solo se obbligatori o se identificano il pezzo (contenitore, filettatura, numero di pin…).',
+  unit: 'L’unità di base, senza prefissi: Ω, F, H, V, A, W, Hz (oppure %, °C, Ah, bit/s…). Scrivi A e non mA: quando compili il componente puoi scrivere 100m o 100mA e il valore viene convertito.',
   options: 'I valori tra cui scegliere, separati da virgola: SMD, THT. Nel componente si potranno usare solo questi.',
   required: 'Il componente non si può salvare finché questo parametro è vuoto. Usalo solo per il dato che lo identifica, es. la frequenza di un quarzo.',
 };
 
 /** "mA" → "A": quantities are stored in base units, the prefix goes in the value. */
-const baseUnit = (unit: string) => /^[pnuµmkMG](Ω|F|H|V|A|W|Hz)$/.exec(unit.trim())?.[1];
+const baseUnit = (unit: string) => /^[pnuµmkMG](Ω|F|H|V|A|W|Hz|Ah|Wh|bit\/s)$/.exec(unit.trim())?.[1];
 
 export default function CategoriesPage() {
   const qc = useQueryClient();
