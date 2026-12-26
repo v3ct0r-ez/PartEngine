@@ -59,9 +59,14 @@ export const TAXONOMY: TaxonomyGroup[] = [
         Q('current_saturation', 'Corrente saturazione', 'A'), Q('dcr', 'DCR', 'Ω'), BO('shielded', 'Schermato'),
         Q('srf', 'Freq. autorisonanza', 'Hz'), EN('mount', 'Montaggio', MOUNT), ST('package', 'Formato') ] },
       { slug: 'transformers', name: 'Trasformatori', codePrefix: 'T', fields: [
+        EN('transformer_type', 'Tipo', ['Rete', 'Elevatore', 'Impulsi / flyback', 'Segnale / audio', 'Corrente']),
         Q('power', 'Potenza', 'W'), Q('primary_voltage', 'Tensione primario', 'V'),
-        Q('secondary_voltage', 'Tensione secondario', 'V'), Q('secondary_current', 'Corrente secondario', 'A'), ST('turns_ratio', 'Rapporto spire'),
-        Q('isolation_voltage', 'Tensione isolamento', 'V') ] },
+        Q('secondary_voltage', 'Tensione secondario', 'V'), Q('primary_current', 'Corrente primario', 'A'),
+        Q('secondary_current', 'Corrente secondario', 'A'), ST('turns_ratio', 'Rapporto spire'),
+        Q('inductance', 'Induttanza primario', 'H'), Q('inductance_tolerance', 'Tolleranza induttanza', '%'),
+        Q('leakage_inductance', 'Induttanza dispersa', 'H'), Q('primary_dcr', 'Resistenza primario (DCR)', 'Ω'),
+        Q('secondary_dcr', 'Resistenza secondario (DCR)', 'Ω'), Q('working_frequency', 'Frequenza di lavoro', 'Hz'),
+        Q('isolation_voltage', 'Tensione isolamento', 'V'), EN('mount', 'Montaggio', MOUNT), ST('case_size', 'Formato') ] },
       { slug: 'ferrites', name: 'Ferriti', codePrefix: 'FB', fields: [
         Q('impedance', 'Impedenza @100MHz', 'Ω'), Q('current_rated', 'Corrente nominale', 'A'), Q('dcr', 'DCR', 'Ω'),
         EN('footprint', 'Footprint', FOOTPRINT) ] },

@@ -158,6 +158,7 @@ describe('different parts of the default categories get different codes', () => 
     ['breakout_modules', { chip: 'BME280' }, { chip: 'BMP280' }],
     ['encoders', { pulses_per_rev: 20 }, { pulses_per_rev: 24 }],
     ['resistor_networks', { resistance: '10k', elements: 4 }, { resistance: '10k', elements: 8 }],
+    ['transformers', { turns_ratio: '1:10', inductance: '7u' }, { turns_ratio: '1:10', inductance: '10u' }],
     ['batteries', { capacity: '2000mAh', form_factor: '18650' }, { capacity: '2000mAh', form_factor: '21700' }],
   ])('%s %o / %o', (slug, a, b) => {
     expect(named(slug, a).code).not.toBe(named(slug, b).code);
@@ -171,9 +172,14 @@ describe('different parts of the default categories get different codes', () => 
     same('connectors', { type: 'A Vite', pins: 2 }, { wire_range: '14-26 AWG' });
     same('wireless_modules', { protocol: 'LoRa', frequency: '930M' }, { frequency_min: '803M', frequency_max: '930M', antenna_connector: 'IPEX' });
     same('relays', { coil_voltage: '230' }, { coil_type: 'AC' });
+    same('transformers', { turns_ratio: '1:10', inductance: '7u' }, {
+      transformer_type: 'Elevatore', primary_current: '0.6', inductance_tolerance: '20', leakage_inductance: '0.4u',
+      primary_dcr: '0.5', secondary_dcr: '60', working_frequency: '100k', mount: 'SMD', case_size: '3.2x2.5x1.55 mm',
+    });
   });
   it('reads naturally', () => {
     expect(named('screws', { thread: 'M3', length: '10 mm', head: 'Svasata', material: 'Inox' }).name).toMatch(/M3 10 mm Svasata Inox$/);
+    expect(named('transformers', { turns_ratio: '1:10', inductance: '7u' }).code).toBe('T-1X10-7UH');
     expect(named('terminal_blocks', { positions: 2, pitch: '5.08' }).code).toMatch(/-5\.08$/);
   });
   it('leaves out long descriptions, and includes the text a category requires', () => {

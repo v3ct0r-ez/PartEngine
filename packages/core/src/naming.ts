@@ -113,6 +113,9 @@ export function quantityCodeToken(magnitude: number, unit: string): string {
 // so they're kept out of the auto name/code to avoid noise.
 const NAME_DENYLIST = new Set([
   'mount', 'series', 'technology', 'coil_type', 'viewing_angle', 'frequency_min', 'frequency_max',
+  // Transformers: the ratio, the ratings and the inductance are enough.
+  'transformer_type', 'primary_current', 'inductance_tolerance', 'leakage_inductance', 'primary_dcr', 'secondary_dcr',
+  'working_frequency',
 ]);
 
 // Text and plain-number fields that tell two parts apart. Many categories are

@@ -13,6 +13,9 @@ All notable changes to PartEngine are documented here. Versions follow
   più grande.
 - **Logo nel QR** ridisegnato in nero pieno: le stampanti termiche non hanno i grigi e quello metallico
   usciva a puntini. Attorno al logo non restano più quadratini tagliati a metà.
+- **Trasformatori**: dieci parametri in più, per descrivere anche quelli SMD e a impulsi: tipo, corrente
+  del primario, induttanza con la sua tolleranza, induttanza dispersa, resistenza di primario e
+  secondario, frequenza di lavoro, montaggio e formato. I dati già inseriti restano come sono.
 
 ### Correzioni
 - **Caselle di spunta**: cambiano solo cliccando dentro il quadratino. Prima bastava un clic sulla

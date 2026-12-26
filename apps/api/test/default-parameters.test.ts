@@ -9,6 +9,7 @@ const read = (...p: string[]) => readFileSync(path.join(__dirname, ...p), 'utf8'
 const migration = (name: string) => read('..', 'prisma', 'migrations', name, 'migration.sql');
 const MIGRATION = migration('20261228000000_default_parameters');
 const MORE = migration('20261229000000_more_parameters'); // 1.0.4
+const TRANSFORMERS = migration('20261230000000_transformer_parameters'); // 1.0.5
 /** The parameters 1.0.0 and 1.0.1 shipped with. */
 const OLD = JSON.parse(read('fixtures', 'parameters-1.0.1.json')) as { slug: string; fields: FieldTemplate[] }[];
 
@@ -64,6 +65,7 @@ describeDb('default parameters after an update', () => {
     await onOldWarehouse(async (tx) => {
       await tx.$executeRawUnsafe(MIGRATION);
       await tx.$executeRawUnsafe(MORE);
+      await tx.$executeRawUnsafe(TRANSFORMERS);
       for (const leaf of taxonomyLeaves()) {
         // Categories added after 1.0.2 come from taxonomy.ts, not from here.
         if (!OLD.some((o) => o.slug === leaf.slug)) continue;
@@ -75,6 +77,7 @@ describeDb('default parameters after an update', () => {
       const once = await tx.categoryField.findMany({ orderBy: { id: 'asc' } });
       await tx.$executeRawUnsafe(MIGRATION);
       await tx.$executeRawUnsafe(MORE);
+      await tx.$executeRawUnsafe(TRANSFORMERS);
       expect(await tx.categoryField.findMany({ orderBy: { id: 'asc' } })).toEqual(once);
     });
   });
@@ -95,6 +98,24 @@ describeDb('default parameters after an update', () => {
       expect(await keysOf(tx, 'connectors')).toEqual([
         'type', 'pins', 'pitch', 'mount', 'current_rating', 'voltage_rating', 'wire_range',
       ]);
+    });
+  });
+
+  it('1.0.5 only adds the parameters of the transformers', async () => {
+    await onOldWarehouse(async (tx) => {
+      await tx.$executeRawUnsafe(MIGRATION);
+      await tx.$executeRawUnsafe(MORE);
+      const id = await part(tx, 'transformers', { turns_ratio: '1:10' }, { turns_ratio: { text: '1:10' } });
+      const { categoryId } = await field(tx, 'transformers', 'power');
+      await tx.categoryField.create({ data: { categoryId, key: 'mine', label: 'Il mio', type: 'STRING', sortOrder: 99 } });
+      const get = () => tx.component.findUniqueOrThrow({ where: { id }, include: { parameterValues: true } });
+      const [before, keys] = [await get(), await keysOf(tx, 'transformers')];
+      await tx.$executeRawUnsafe(TRANSFORMERS);
+
+      expect(await get()).toEqual(before);
+      const after = await keysOf(tx, 'transformers');
+      expect(after.slice(0, keys.length)).toEqual(keys); // an own parameter: the new ones go last
+      expect(after).toHaveLength(keys.length + 10);
     });
   });
 
