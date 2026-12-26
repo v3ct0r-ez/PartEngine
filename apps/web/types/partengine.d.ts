@@ -71,7 +71,7 @@ export interface PartEngineBridge {
     enterFullscreen: () => void;
   };
   print: {
-    label: (html: string) => Promise<{ ok: boolean; error?: string }>;
+    label: (html: string, size: { widthMm: number; heightMm: number }) => Promise<{ ok: boolean; error?: string }>;
     listPrinters: () => Promise<DesktopPrinter[]>;
   };
   attachments?: {

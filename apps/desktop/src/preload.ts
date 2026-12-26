@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('partengine', {
   },
   print: {
     /** Print a label HTML document silently to the chosen/default printer (no dialog). */
-    label: (html: string) => ipcRenderer.invoke('print:label', html),
+    label: (html: string, size: { widthMm: number; heightMm: number }) => ipcRenderer.invoke('print:label', html, size),
     /** List the installed printers (names). */
     listPrinters: () => ipcRenderer.invoke('print:listPrinters'),
   },

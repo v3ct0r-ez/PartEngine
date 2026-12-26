@@ -13,6 +13,12 @@ All notable changes to PartEngine are documented here. Versions follow
   un'ubicazione principale li elenca slot per slot. Si apre anche con il pulsante "Contenuto" e
   scansionando lo slot dalla casella di Componenti.
 
+### Correzioni
+- **Etichette dei componenti**: con un codice o un nome lungo il testo usciva e la stampa occupava due
+  etichette. Ora si rimpicciolisce quanto serve per starci tutto, senza tagliare il nome. Le
+  parole non si spezzano più per una lettera ("MECCANIC / O"), salvo quelle lunghissime.
+- La stampa diretta usa il formato scelto in Preferenze: prima era sempre 50×30 mm.
+
 ## [1.0.3] — 2026-12-26
 
 ### Correzioni

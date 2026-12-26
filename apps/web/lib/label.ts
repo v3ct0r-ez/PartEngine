@@ -196,6 +196,64 @@ function textLabelSvg(W: number, H: number, margin: number, color: string, code?
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="display:block;width:${W}mm;height:${H}mm">${texts.join('')}</svg>`;
 }
 
+type TextScale = { code: number; name: number };
+
+/**
+ * How much the texts of a QR label must shrink (1 = not at all) to fit a column
+ * `colH` mm tall. First each text alone, so that its longest word stays on one
+ * line ("MECCANIC / O"), then both together if they are too tall. The real
+ * document is laid out in a hidden frame, so wrapping and fonts are exactly
+ * those of the print; `render` builds it for given scales. Below `min` the text
+ * would be unreadable: there the label cuts it instead.
+ */
+function fitTexts(W: number, H: number, colH: number, min: number, render: (scale: TextScale) => string): TextScale {
+  const words: TextScale = { code: 1, name: 1 };
+  const frame = document.createElement('iframe');
+  frame.style.cssText = `position:fixed;left:-9999px;top:0;border:0;visibility:hidden;width:${W}mm;height:${H}mm`;
+  document.body.appendChild(frame);
+  try {
+    const doc = frame.contentDocument;
+    if (!doc) return words;
+    const layout = (scale: TextScale) => {
+      doc.open();
+      doc.write(render(scale));
+      doc.close();
+    };
+
+    layout(words);
+    for (const key of ['code', 'name'] as const) {
+      const el = doc.querySelector<HTMLElement>(`.${key}`);
+      if (!el) continue;
+      el.style.overflowWrap = 'normal';
+      el.style.textAlign = 'left'; // overflow on the left would not be measured
+      const ratio = el.clientWidth / el.scrollWidth;
+      // A very long word would make the text tiny: better broken.
+      if (ratio < 1 && ratio >= 0.65) words[key] = ratio * 0.98;
+    }
+
+    const at = (k: number): TextScale => ({ code: words.code * k, name: words.name * k });
+    const maxH = (colH * 96) / 25.4 + 0.5; // CSS px, with half a pixel for rounding
+    const fits = (k: number) => {
+      layout(at(k));
+      const info = doc.querySelector<HTMLElement>('.info');
+      if (!info) return true;
+      info.style.maxHeight = 'none';
+      return info.getBoundingClientRect().height <= maxH;
+    };
+    if (fits(1)) return words;
+    let lo = Math.min(min, 1);
+    let hi = 1;
+    for (let i = 0; i < 8; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    return at(lo);
+  } finally {
+    frame.remove();
+  }
+}
+
 /** The shared HTML document shell (page size + font/layout CSS). */
 function labelDoc(widthMm: number, heightMm: number, title: string, body: string): string {
   return `<!doctype html><html><head><title>${escapeHtml(title)}</title>
@@ -209,16 +267,15 @@ function labelDoc(widthMm: number, heightMm: number, title: string, body: string
       .mono { font-family: ${MONO};
         font-feature-settings: "tnum" 1, "zero" 1; font-variant-ligatures: none; }
       .sans { font-family: ${SANS}; }
-      .label { display: flex; align-items: center; }
+      /* Whatever happens, nothing may spill over onto a second label. */
+      .label { display: flex; align-items: center; overflow: hidden; }
       .qr { image-rendering: pixelated; }
-      .info { min-width: 0; overflow: hidden; }
+      .info { min-width: 0; max-height: 100%; overflow: hidden; }
       .code { font-weight: 700; line-height: 1.05; letter-spacing: 0.01em; overflow-wrap: anywhere; }
-      .name { font-weight: 500; line-height: 1.2; margin-top: 1.2mm;
-              overflow-wrap: anywhere; /* break over-long words instead of clipping */
-              display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-      /* When the name is the only text (no code), it fills the column; the font
-         size is set inline (auto-fit) and it may use more lines. */
-      .name.only { font-weight: 600; line-height: 1.2; margin-top: 0; -webkit-line-clamp: 8; }
+      .name { font-weight: 500; line-height: 1.2;
+              overflow-wrap: anywhere; /* break over-long words instead of clipping */ }
+      /* When the name is the only text (no code), it fills the column. */
+      .name.only { font-weight: 600; }
     </style></head><body>${body}</body></html>`;
 }
 
@@ -259,18 +316,22 @@ export async function buildLabelHtml(spec: LabelSpec, prefs: LabelPrefs = DEFAUL
     });
     const nameOnly = !showCode;
     const nameSize = nameOnly && (prefs.nameAutoFit ?? true) ? fitNameFontMm(spec.name ?? '', colW, colH) : nameMm;
-    const info = `<div class="info" style="flex:1;width:${colW}mm;text-align:${align}">${
-      showCode ? `<div class="code mono" style="font-size:${codeMm}mm;color:${color}">${escapeHtml(spec.code)}</div>` : ''
+    const info = (k: TextScale) => `<div class="info" style="flex:1;width:${colW}mm;text-align:${align}">${
+      showCode ? `<div class="code mono" style="font-size:${(codeMm * k.code).toFixed(3)}mm;color:${color}">${escapeHtml(spec.code)}</div>` : ''
     }${
       showName
-        ? `<div class="name sans${nameOnly ? ' only' : ''}" style="font-size:${nameSize}mm;color:${color}">${escapeHtml(spec.name ?? '')}</div>`
+        ? `<div class="name sans${nameOnly ? ' only' : ''}" style="font-size:${(nameSize * k.name).toFixed(3)}mm;color:${color}${showCode ? `;margin-top:${(1.2 * k.name).toFixed(3)}mm` : ''}">${escapeHtml(spec.name ?? '')}</div>`
         : ''
     }</div>`;
-    const qrImg = `<img class="qr" alt="QR ${escapeHtml(spec.code)}" style="width:${qrMm}mm;height:${qrMm}mm;flex:0 0 ${qrMm}mm" src="${dataUrl}" />`;
-    const body = `<div class="label" style="width:${W}mm;height:${H}mm;padding:${pad}mm;gap:${gap}mm${
+    const qrStyle = `width:${qrMm}mm;height:${qrMm}mm;flex:0 0 ${qrMm}mm`;
+    const qrImg = `<img class="qr" alt="QR ${escapeHtml(spec.code)}" style="${qrStyle}" src="${dataUrl}" />`;
+    const body = (qr: string, k: TextScale) => `<div class="label" style="width:${W}mm;height:${H}mm;padding:${pad}mm;gap:${gap}mm${
       prefs.qrPosition === 'right' ? ';flex-direction:row-reverse' : ''
-    }${border}">${qrImg}${info}</div>`;
-    return labelDoc(W, H, spec.code, body);
+    }${border}">${qr}${info(k)}</div>`;
+    // Long codes and names keep all their text: they just get smaller.
+    const largest = Math.max(showCode ? codeMm : 0, showName ? nameSize : 0, 0.8);
+    const scale = fitTexts(W, H, colH - (prefs.border ? 0.4 : 0), 0.8 / largest, (k) => labelDoc(W, H, spec.code, body(`<div style="${qrStyle}"></div>`, k)));
+    return labelDoc(W, H, spec.code, body(qrImg, scale));
   }
 
   // Text-only label (e.g. root locations): the text fills the whole label.
@@ -285,11 +346,11 @@ export async function buildLabelHtml(spec: LabelSpec, prefs: LabelPrefs = DEFAUL
  * — or if silent printing fails — it falls back to the dialog-based print
  * through a hidden <iframe> (window.open is blocked in the Electron shell).
  */
-export function printLabelHtml(html: string): void {
+export function printLabelHtml(html: string, size: { widthMm: number; heightMm: number }): void {
   const bridge = typeof window !== 'undefined' ? window.partengine : undefined;
   if (bridge?.print?.label) {
     bridge.print
-      .label(html)
+      .label(html, { widthMm: size.widthMm, heightMm: size.heightMm })
       .then((r) => { if (!r?.ok) browserPrintHtml(html); }) // fall back to the dialog
       .catch(() => browserPrintHtml(html));
     return;
@@ -320,6 +381,6 @@ function browserPrintHtml(html: string): void {
 }
 
 /** Builds and immediately prints a label (no preview). */
-export async function printLabel(spec: LabelSpec, prefs?: LabelPrefs): Promise<void> {
-  printLabelHtml(await buildLabelHtml(spec, prefs));
+export async function printLabel(spec: LabelSpec, prefs: LabelPrefs = DEFAULT_LABEL_PREFS): Promise<void> {
+  printLabelHtml(await buildLabelHtml(spec, prefs), prefs);
 }

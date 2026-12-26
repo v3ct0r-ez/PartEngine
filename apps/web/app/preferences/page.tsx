@@ -409,7 +409,7 @@ function LabelPrefsSection() {
       </label>
 
       <p className="text-xs text-muted-foreground">
-        Le dimensioni del testo valgono per le etichette con QR. In quelle di sole scritte delle ubicazioni il testo riempie da solo tutta l’etichetta.
+        Le dimensioni del testo valgono per le etichette con QR; se codice e nome sono lunghi si riducono quanto basta per starci. In quelle di sole scritte delle ubicazioni il testo riempie da solo tutta l’etichetta.
       </p>
 
       {/* Live preview */}

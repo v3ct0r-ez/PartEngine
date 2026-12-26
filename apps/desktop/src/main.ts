@@ -396,7 +396,8 @@ function registerIpc() {
   });
 
   // Silent label printing: render the HTML in an offscreen window and print to
-  // the chosen (or default) printer with no dialog, at the 50×30 mm page size.
+  // the chosen (or default) printer with no dialog, at the label size set in
+  // Preferences.
   ipcMain.handle('print:listPrinters', async () => {
     try {
       const printers = (await mainWindow?.webContents.getPrintersAsync()) ?? [];
@@ -405,8 +406,12 @@ function registerIpc() {
       return [];
     }
   });
-  ipcMain.handle('print:label', async (_e, html: unknown) => {
+  ipcMain.handle('print:label', async (_e, html: unknown, size: unknown) => {
     if (typeof html !== 'string') return { ok: false, error: 'invalid html' };
+    const { widthMm, heightMm } = (size ?? {}) as { widthMm?: unknown; heightMm?: unknown };
+    // Same limits as the preferences; Electron wants microns.
+    const microns = (v: unknown, min: number, fallback: number) =>
+      Math.round(Math.min(Math.max(Number(v) || fallback, min), 120) * 1000);
     const deviceName = readUserSettings().printerName || undefined; // empty → system default
     const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
     // The label is self-contained (inline CSS + data: QR image). A strict CSP
@@ -424,7 +429,8 @@ function registerIpc() {
             printBackground: true,
             deviceName,
             margins: { marginType: 'none' },
-            pageSize: { width: 50000, height: 30000 }, // microns: 50×30 mm
+            pageSize: { width: microns(widthMm, 20, 50), height: microns(heightMm, 15, 30) },
+            pageRanges: [{ from: 0, to: 0 }], // one label, never a second one
           },
           (success, reason) => (success ? resolve() : reject(new Error(reason || 'print failed'))),
         );

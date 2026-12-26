@@ -92,7 +92,7 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold">Stampante etichette</div>
-            <div className="mt-1 text-xs text-muted-foreground">Usata per la stampa diretta (senza finestra di sistema) delle etichette 50×30 mm.</div>
+            <div className="mt-1 text-xs text-muted-foreground">Usata per la stampa diretta (senza finestra di sistema) delle etichette, nel formato scelto in Preferenze.</div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <select
