@@ -300,6 +300,19 @@ function LabelPrefsSection() {
         <NumInput min={0} max={10} step={0.5} className={`${inp} w-24`} value={lab.marginMm} onCommit={(n) => set({ marginMm: n })} />
       </label>
 
+      <label className="flex items-center justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">Risoluzione della stampante</span>
+        <select className={inp} value={lab.dpi} onChange={(e) => set({ dpi: Number(e.target.value) })}>
+          <option value={203}>203 dpi (la più comune)</option>
+          <option value={300}>300 dpi</option>
+          <option value={600}>600 dpi</option>
+        </select>
+      </label>
+      <p className="text-xs text-muted-foreground">
+        Il QR viene disegnato sui punti della stampante, così è più nitido: può risultare un po’ più piccolo della dimensione scelta.
+        La risoluzione è scritta nelle caratteristiche della stampante. Per testo e QR è consigliato il nero pieno: le stampanti termiche non hanno i grigi.
+      </p>
+
       {/* QR */}
       <label className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Mostra QR</span>
@@ -317,7 +330,7 @@ function LabelPrefsSection() {
             </select>
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">Dimensione QR (mm)</span>
+            <span className="text-muted-foreground">Dimensione massima QR (mm)</span>
             <NumInput min={8} max={Math.round(lab.heightMm - 2 * lab.marginMm)} className={`${inp} w-24`} value={lab.qrSizeMm} onCommit={(n) => set({ qrSizeMm: n })} />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">

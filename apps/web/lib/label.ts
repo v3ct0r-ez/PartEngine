@@ -13,6 +13,8 @@ export interface LabelPrefs {
   /** Label size in millimetres. */
   widthMm: number;
   heightMm: number;
+  /** Printer resolution in dots per inch: the QR is drawn on its dots. */
+  dpi: number;
   /** Safe inner margin (padding) in millimetres on every side. */
   marginMm: number;
   /** Include the QR on QR-type labels. */
@@ -54,6 +56,7 @@ export interface LabelPrefs {
 export const DEFAULT_LABEL_PREFS: LabelPrefs = {
   widthMm: 50,
   heightMm: 30,
+  dpi: 203,
   marginMm: 2,
   qrEnabled: true,
   qrPosition: 'left',
@@ -67,7 +70,8 @@ export const DEFAULT_LABEL_PREFS: LabelPrefs = {
   qrLogoScale: 26,
   gapMm: 2,
   textAlign: 'left',
-  textColor: '#111111',
+  // Pure black: a thermal head has no greys and would print #111 as a pattern of dots.
+  textColor: '#000000',
   codeFontMm: 3.6,
   nameFontMm: 2.5,
   nameAutoFit: true,
@@ -89,53 +93,83 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+/** The app logo in greyscale, or null when it can't be loaded. */
+async function greyLogo(): Promise<{ src: string; ratio: number } | null> {
+  try {
+    const logo = await loadImage('/logo.png');
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = Math.round((320 * logo.naturalHeight) / logo.naturalWidth);
+    const ctx = canvas.getContext('2d')!;
+    ctx.filter = 'grayscale(100%)';
+    ctx.drawImage(logo, 0, 0, canvas.width, canvas.height);
+    return { src: canvas.toDataURL('image/png'), ratio: canvas.height / canvas.width };
+  } catch {
+    return null; // keep the plain QR
+  }
+}
+
+const MM_PER_INCH = 25.4;
+
+/**
+ * The size of a QR module, in printer dots, for a QR of at most `qrMm`: a whole
+ * number, so every module prints equally wide with sharp edges. The quiet zone
+ * may use the `freeMm` of white already around the QR. Null when the modules are
+ * so small that rounding would shrink the QR too much.
+ */
+export function qrModuleDots(modules: number, qrMm: number, dpi: number, quiet: number, freeMm: number): number | null {
+  const toDots = (mm: number) => (mm / MM_PER_INCH) * dpi;
+  const fits = (n: number) => modules * n + 2 * Math.max(0, quiet * n - toDots(freeMm)) <= toDots(qrMm) + 0.01;
+  let n = Math.floor(toDots(qrMm) / modules);
+  while (n > 0 && !fits(n)) n--;
+  return n >= 3 ? n : null;
 }
 
 /**
- * Render a QR for `text` with (optionally) the app logo composited in the centre.
- * Uses the highest error-correction level (H, ~30%) and keeps the logo small
- * (~26%) so the code stays reliably scannable. Falls back to a plain QR if the
- * logo or canvas isn't available.
+ * The QR of `text` as a vector drawing placed in the square `box` (mm, from the
+ * label's corner), with the logo in the centre. With error correction H (~30%)
+ * and a small logo (~26%) the code stays reliably scannable.
  */
-async function qrDataUrlWithLogo(
+async function qrHtml(
   text: string,
-  size: number,
-  opts: { withLogo: boolean; logoScale: number; margin: number; ecLevel: 'L' | 'M' | 'Q' | 'H'; color: string },
+  box: { x: number; y: number; size: number },
+  opts: { dpi: number; quiet: number; freeMm: number; ecLevel: 'L' | 'M' | 'Q' | 'H'; color: string; logoScale: number | null },
 ): Promise<string> {
-  const canvas = document.createElement('canvas');
-  await QRCode.toCanvas(canvas, text, {
-    margin: opts.margin,
-    width: size,
-    errorCorrectionLevel: opts.ecLevel,
-    color: { dark: opts.color, light: '#ffffff' },
-  });
-  const ctx = canvas.getContext('2d');
-  if (!ctx || !opts.withLogo) return canvas.toDataURL('image/png');
-  try {
-    const logo = await loadImage('/logo.png');
-    const lw = canvas.width * (opts.logoScale / 100);
-    const lh = lw * (logo.naturalHeight / logo.naturalWidth || 1);
-    const lx = (canvas.width - lw) / 2;
-    const ly = (canvas.height - lh) / 2;
-    const pad = canvas.width * 0.02;
-    ctx.fillStyle = '#fff';
-    roundRectPath(ctx, lx - pad, ly - pad, lw + pad * 2, lh + pad * 2, (lh + pad * 2) * 0.22);
-    ctx.fill();
-    ctx.filter = 'grayscale(100%)'; // logo in greyscale
-    ctx.drawImage(logo, lx, ly, lw, lh);
-    ctx.filter = 'none';
-  } catch {
-    /* logo failed to load — keep the plain QR */
+  const { size: n, data } = QRCode.create(text, { errorCorrectionLevel: opts.ecLevel }).modules;
+  const dot = MM_PER_INCH / opts.dpi;
+  const dots = qrModuleDots(n, box.size, opts.dpi, opts.quiet, opts.freeMm);
+  const module = dots
+    ? dots * dot
+    : Math.min(box.size / n, (box.size + 2 * opts.freeMm) / (n + 2 * opts.quiet));
+  const side = module * n;
+  // Centred in its box, then moved onto the nearest dot.
+  const snap = (mm: number) => (dots ? Math.round(mm / dot) * dot : mm);
+  const left = snap(box.x + (box.size - side) / 2);
+  const top = snap(box.y + (box.size - side) / 2);
+
+  let path = '';
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (!data[y * n + x]) continue;
+      const from = x;
+      while (x + 1 < n && data[y * n + x + 1]) x++;
+      path += `M${from} ${y}h${x + 1 - from}v1h${from - x - 1}z`;
+    }
   }
-  return canvas.toDataURL('image/png');
+
+  let logoImg = '';
+  let logoBack = '';
+  const logo = opts.logoScale === null ? null : await greyLogo();
+  if (logo && opts.logoScale !== null) {
+    const w = n * (opts.logoScale / 100);
+    const h = w * logo.ratio;
+    const pad = n * 0.02;
+    logoBack = `<rect x="${(n - w) / 2 - pad}" y="${(n - h) / 2 - pad}" width="${w + pad * 2}" height="${h + pad * 2}" rx="${(h + pad * 2) * 0.22}" fill="#fff"/>`;
+    const pct = (v: number) => `${((v / n) * 100).toFixed(3)}%`;
+    logoImg = `<img alt="" src="${logo.src}" style="position:absolute;left:${pct((n - w) / 2)};top:${pct((n - h) / 2)};width:${pct(w)};height:${pct(h)}" />`;
+  }
+  const mm = (v: number) => `${v.toFixed(4)}mm`;
+  return `<div class="qr" style="position:absolute;left:${mm(left)};top:${mm(top)};width:${mm(side)};height:${mm(side)}"><svg role="img" aria-label="QR ${escapeHtml(text)}" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" style="display:block;width:100%;height:100%"><path d="${path}" fill="${opts.color}"/>${logoBack}</svg>${logoImg}</div>`;
 }
 
 /**
@@ -268,8 +302,7 @@ function labelDoc(widthMm: number, heightMm: number, title: string, body: string
         font-feature-settings: "tnum" 1, "zero" 1; font-variant-ligatures: none; }
       .sans { font-family: ${SANS}; }
       /* Whatever happens, nothing may spill over onto a second label. */
-      .label { display: flex; align-items: center; overflow: hidden; }
-      .qr { image-rendering: pixelated; }
+      .label { display: flex; align-items: center; overflow: hidden; position: relative; }
       .info { min-width: 0; max-height: 100%; overflow: hidden; }
       .code { font-weight: 700; line-height: 1.05; letter-spacing: 0.01em; overflow-wrap: anywhere; }
       .name { font-weight: 500; line-height: 1.2;
@@ -294,7 +327,7 @@ export async function buildLabelHtml(spec: LabelSpec, prefs: LabelPrefs = DEFAUL
   const useQr = spec.qr !== false && prefs.qrEnabled;
   const showCode = prefs.showCode;
   const showName = prefs.showName && !!spec.name;
-  const color = prefs.textColor ?? '#111111';
+  const color = prefs.textColor ?? '#000000';
   const align = prefs.textAlign ?? 'left';
   const codeMm = clampNum(prefs.codeFontMm ?? 3.6, 1.2, 12);
   const nameMm = clampNum(prefs.nameFontMm ?? 2.5, 1, 12);
@@ -306,14 +339,6 @@ export async function buildLabelHtml(spec: LabelSpec, prefs: LabelPrefs = DEFAUL
     const qrMm = clampNum(prefs.qrSizeMm, 8, Math.min(H - pad * 2, W - pad * 2 - 8));
     const colW = Math.max(W - pad * 2 - qrMm - gap, 6);
     const colH = H - pad * 2;
-    // Higher resolution than the print size so the QR stays crisp at 203 dpi.
-    const dataUrl = await qrDataUrlWithLogo(spec.code, 360, {
-      withLogo: prefs.logoInQr,
-      logoScale: prefs.qrLogoScale ?? 26,
-      margin: prefs.qrMarginModules ?? 1,
-      ecLevel: prefs.qrEcLevel ?? 'H',
-      color: prefs.qrColor ?? '#000000',
-    });
     const nameOnly = !showCode;
     const nameSize = nameOnly && (prefs.nameAutoFit ?? true) ? fitNameFontMm(spec.name ?? '', colW, colH) : nameMm;
     const info = (k: TextScale) => `<div class="info" style="flex:1;width:${colW}mm;text-align:${align}">${
@@ -323,20 +348,33 @@ export async function buildLabelHtml(spec: LabelSpec, prefs: LabelPrefs = DEFAUL
         ? `<div class="name sans${nameOnly ? ' only' : ''}" style="font-size:${(nameSize * k.name).toFixed(3)}mm;color:${color}${showCode ? `;margin-top:${(1.2 * k.name).toFixed(3)}mm` : ''}">${escapeHtml(spec.name ?? '')}</div>`
         : ''
     }</div>`;
-    const qrStyle = `width:${qrMm}mm;height:${qrMm}mm;flex:0 0 ${qrMm}mm`;
-    const qrImg = `<img class="qr" alt="QR ${escapeHtml(spec.code)}" style="${qrStyle}" src="${dataUrl}" />`;
+    // Holds the place of the QR, which is drawn on top on the printer's dots.
+    const slot = `<div style="width:${qrMm}mm;height:${qrMm}mm;flex:0 0 ${qrMm}mm"></div>`;
+    const edge = prefs.border ? 0.2 : 0; // positions count from inside the border
+    const qr = await qrHtml(
+      spec.code,
+      { x: (prefs.qrPosition === 'right' ? W - pad - qrMm : pad) - edge, y: (H - qrMm) / 2 - edge, size: qrMm },
+      {
+        dpi: prefs.dpi ?? 203,
+        quiet: prefs.qrMarginModules ?? 1,
+        freeMm: Math.min(pad, gap),
+        ecLevel: prefs.qrEcLevel ?? 'H',
+        color: prefs.qrColor ?? '#000000',
+        logoScale: prefs.logoInQr ? (prefs.qrLogoScale ?? 26) : null,
+      },
+    );
     const body = (qr: string, k: TextScale) => `<div class="label" style="width:${W}mm;height:${H}mm;padding:${pad}mm;gap:${gap}mm${
       prefs.qrPosition === 'right' ? ';flex-direction:row-reverse' : ''
-    }${border}">${qr}${info(k)}</div>`;
+    }${border}">${slot}${info(k)}${qr}</div>`;
     // Long codes and names keep all their text: they just get smaller.
     const largest = Math.max(showCode ? codeMm : 0, showName ? nameSize : 0, 0.8);
-    const scale = fitTexts(W, H, colH - (prefs.border ? 0.4 : 0), 0.8 / largest, (k) => labelDoc(W, H, spec.code, body(`<div style="${qrStyle}"></div>`, k)));
-    return labelDoc(W, H, spec.code, body(qrImg, scale));
+    const scale = fitTexts(W, H, colH - (prefs.border ? 0.4 : 0), 0.8 / largest, (k) => labelDoc(W, H, spec.code, body('', k)));
+    return labelDoc(W, H, spec.code, body(qr, scale));
   }
 
   // Text-only label (e.g. root locations): the text fills the whole label.
   const svg = textLabelSvg(W, H, Math.max(pad, prefs.border ? 1 : 0.5), color, showCode ? spec.code : undefined, showName ? spec.name : undefined);
-  const body = `<div class="label" style="width:${W}mm;height:${H}mm;position:relative${border}"><div style="position:absolute;inset:${prefs.border ? '-0.2mm' : '0'}">${svg}</div></div>`;
+  const body = `<div class="label" style="width:${W}mm;height:${H}mm;${border.slice(1)}"><div style="position:absolute;inset:${prefs.border ? '-0.2mm' : '0'}">${svg}</div></div>`;
   return labelDoc(W, H, spec.code, body);
 }
 
