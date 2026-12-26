@@ -5,6 +5,13 @@ All notable changes to PartEngine are documented here. Versions follow
 
 ## [1.0.5] — 2026-12-26
 
+### Novità
+- **Etichette dei componenti più leggibili**: le righe vanno a capo nei punti giusti ("D-" o "0603" non
+  restano più da soli) e, se il testo è lungo, il QR gli cede un po' di larghezza: il testo dei LED è
+  più grande.
+- **Logo nel QR** ridisegnato in nero pieno: le stampanti termiche non hanno i grigi e quello metallico
+  usciva a puntini. Attorno al logo non restano più quadratini tagliati a metà.
+
 ### Correzioni
 - **Caselle di spunta**: cambiano solo cliccando dentro il quadratino. Prima bastava un clic sulla
   scritta o nello spazio accanto, e un parametro come "Polarizzato" si attivava senza accorgersene.

@@ -309,7 +309,7 @@ function LabelPrefsSection() {
         </select>
       </label>
       <p className="text-xs text-muted-foreground">
-        Il QR viene disegnato sui punti della stampante, così è più nitido: può risultare un po’ più piccolo della dimensione scelta.
+        Il QR viene disegnato sui punti della stampante, così è più nitido: può risultare più piccolo della dimensione scelta. Se il testo è lungo, il QR si restringe quanto basta per lasciargli posto, restando facile da leggere.
         La risoluzione è scritta nelle caratteristiche della stampante. Per testo e QR è consigliato il nero pieno: le stampanti termiche non hanno i grigi.
       </p>
 
