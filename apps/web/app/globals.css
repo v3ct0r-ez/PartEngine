@@ -38,6 +38,13 @@ body {
   color: hsl(var(--foreground));
 }
 
+/* A checkbox changes only when the box itself is clicked: its label often spans a
+   whole row or cell, and a click beside the box ticked it unnoticed. The label
+   stays, so the box keeps its name; the "?" next to it still answers. */
+label:has(> input[type='checkbox']) { pointer-events: none; }
+label:has(> input[type='checkbox']) :is(input, [role='img']) { pointer-events: auto; }
+input[type='checkbox'] { min-width: 1rem; min-height: 1rem; cursor: pointer; }
+
 /* Up/down arrows of the number fields: two thin chevrons in the theme colours
    instead of the native grey box. The upper half adds, the lower one subtracts. */
 input[type='number']::-webkit-inner-spin-button {

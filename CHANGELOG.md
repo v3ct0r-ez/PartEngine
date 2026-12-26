@@ -3,6 +3,12 @@
 All notable changes to PartEngine are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.5] — 2026-12-26
+
+### Correzioni
+- **Caselle di spunta**: cambiano solo cliccando dentro il quadratino. Prima bastava un clic sulla
+  scritta o nello spazio accanto, e un parametro come "Polarizzato" si attivava senza accorgersene.
+
 ## [1.0.4] — 2026-12-26
 
 ### Novità

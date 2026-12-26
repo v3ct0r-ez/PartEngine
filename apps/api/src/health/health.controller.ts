@@ -22,7 +22,7 @@ export class HealthController {
     return {
       status: db ? 'ok' : 'degraded',
       db,
-      version: process.env.APP_VERSION ?? '1.0.4',
+      version: process.env.APP_VERSION ?? '1.0.5',
       uptime: Math.round(process.uptime()),
     };
   }
