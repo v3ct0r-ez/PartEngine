@@ -4,6 +4,7 @@
  * (parameters) per category. Variant types are modelled as an ENUM field on a
  * single category (e.g. capacitor dielectric, diode type) instead of separate
  * categories. This is the seed source; admins can still add/edit categories.
+ * Categories added here also reach existing installations (see SeedService).
  */
 import type { FieldTemplate } from './category-fields.js';
 

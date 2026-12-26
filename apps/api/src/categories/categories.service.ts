@@ -89,6 +89,8 @@ export class CategoriesService {
       where: { categoryId_key: { categoryId, key: dto.key } },
     });
     if (dup) throw new BadRequestException(`Questa categoria ha già un parametro con chiave «${dto.key}»`);
+    // Last: equal positions would leave the order (and the automatic names) to chance.
+    const last = await this.prisma.categoryField.aggregate({ where: { categoryId }, _max: { sortOrder: true } });
     return this.prisma.categoryField.create({
       data: {
         categoryId,
@@ -101,7 +103,7 @@ export class CategoriesService {
         validation: (dto.validation as Prisma.InputJsonValue) ?? undefined,
         isFilterable: dto.isFilterable ?? true,
         isSortable: dto.isSortable ?? true,
-        sortOrder: dto.sortOrder ?? 0,
+        sortOrder: dto.sortOrder ?? (last._max.sortOrder ?? -1) + 1,
       },
     });
   }

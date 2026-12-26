@@ -19,7 +19,7 @@ lines/statements/functions ≥ 80 %, branches ≥ 70 %. CI runs `test:coverage`.
 The real services (inventory, purchasing, BOM, notifications, components/search,
 categories, auth) against a **real PostgreSQL**. Before the run, the public
 schema of `TEST_DATABASE_URL` is **dropped and rebuilt** from
-`prisma/migrations/0_init` — point it at a throwaway database.
+`prisma/migrations` — point it at a throwaway database.
 
 ```bash
 # e.g. with the dev compose stack running (pnpm docker:up):

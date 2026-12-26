@@ -23,6 +23,8 @@ All notable changes to PartEngine are documented here. Versions follow
 ### Correzioni
 - Se il download di un aggiornamento fallisce, l'app lo segnala e permette di riprovare: prima
   l'avviso spariva senza spiegazioni.
+- I parametri aggiunti a una categoria restano nell'ordine in cui li inserisci: prima l'ordine poteva
+  cambiare, e con lui i nomi proposti in automatico.
 - Il suono di conferma non parte più due volte insieme e quello di errore non manca più in alcune
   schermate.
 
@@ -30,7 +32,9 @@ All notable changes to PartEngine are documented here. Versions follow
 - Servizio API aggiornato a NestJS 11 ed Express 5: chiude l'ultima vulnerabilità nota.
 
 ### Note
-- Nessuna modifica al database.
+- Le nuove categorie predefinite delle prossime versioni arriveranno anche ai magazzini esistenti:
+  si aggiungono solo quelle mancanti e le tue non vengono toccate.
+- Database: aggiunta una tabella di servizio, in automatico al primo avvio.
 
 ## [1.0.1] — 2026-12-26
 

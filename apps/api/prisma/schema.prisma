@@ -170,6 +170,13 @@ model Category {
   @@index([parentId])
 }
 
+/// Built-in categories this database has already been offered. New ones are
+/// added once: one the user deletes doesn't come back at the next start.
+model DefaultCategory {
+  slug    String   @id
+  addedAt DateTime @default(now())
+}
+
 enum FieldType {
   STRING
   TEXT
