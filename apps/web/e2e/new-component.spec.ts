@@ -36,3 +36,29 @@ test('a new component starts from the category selected in the list', async ({ p
   await expect(dialog.getByLabel(/^Codice interno/)).toHaveValue('R-10K');
   await expect(dialog.getByRole('button', { name: 'Salva' })).toBeEnabled();
 });
+
+test('a component just created opens ready to load its pieces', async ({ page }) => {
+  const code = `NEW-${Date.now()}`;
+  await page.goto('/components');
+  await page.getByRole('button', { name: '+ Nuovo', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/^Categoria/).selectOption({ label: 'Resistori' });
+  await dialog.getByLabel(/^Valore/).fill('4k7');
+  await dialog.getByLabel(/^Codice interno/).fill(code);
+  await dialog.getByRole('button', { name: 'Salva' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(code)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nuovo movimento' })).toBeVisible();
+  await expect(page.getByLabel('Quantità', { exact: true })).toBeFocused();
+
+  // Editing it afterwards stays on the card; the list has it too.
+  await page.getByRole('button', { name: 'Modifica componente' }).click();
+  await expect(dialog.getByRole('button', { name: 'Salva' })).toBeEnabled(); // the record is loaded
+  await dialog.getByLabel(/^Nome/).fill('Rinominato');
+  await dialog.getByRole('button', { name: 'Salva' }).click();
+  await expect(page.getByRole('heading', { name: 'Rinominato' })).toBeVisible();
+  await page.getByRole('button', { name: /Torna all'elenco/ }).click();
+  await page.getByLabel('Ricerca', { exact: true }).fill(code);
+  await expect(page.getByRole('cell', { name: code })).toBeVisible();
+});

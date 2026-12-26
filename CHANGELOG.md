@@ -16,6 +16,8 @@ All notable changes to PartEngine are documented here. Versions follow
   ubicazione principale, che mostra quanti ne contiene. Il programma ricorda quali hai lasciato aperte.
 - **Scelta dell'ubicazione**: anche nei movimenti, negli ordini, nei kit e nell'inventario gli slot sono
   raccolti per ubicazione, con la freccetta per aprirla. Si può scrivere o scansionare il codice.
+- **Nuovo componente**: dopo il salvataggio si apre subito la sua scheda, con il cursore sulla quantità
+  da caricare, senza doverlo cercare nell'elenco.
 
 ### Correzioni
 - **Etichette dei componenti**: con un codice o un nome lungo il testo usciva e la stampa occupava due

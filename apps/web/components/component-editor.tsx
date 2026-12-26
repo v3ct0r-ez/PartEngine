@@ -56,7 +56,8 @@ export function ComponentEditor({
   /** Slug a new component starts from: the category selected in the list. */
   defaultCategory?: string;
   onClose: () => void;
-  onSaved: () => void;
+  /** Gets the id of the saved component (none after a delete). */
+  onSaved: (id?: string) => void;
   /** Called after a successful delete (defaults to onSaved). */
   onDeleted?: () => void;
 }) {
@@ -210,7 +211,10 @@ export function ComponentEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryId, JSON.stringify(params), JSON.stringify(templates), codeTouched, nameTouched, category?.name, category?.slug]);
 
-  const canSave = internalCode && name && categoryId && Object.keys(fieldErrors).length === 0;
+  // Not before the stored record is in the form: thresholds and tags still blank
+  // would be saved over the real ones.
+  const loading = editing && full.isPending;
+  const canSave = !loading && internalCode && name && categoryId && Object.keys(fieldErrors).length === 0;
 
   // The component may be created on the fly (before the user hits Save) so that
   // attachments — which need an id — work in the "new component" window too.
@@ -266,9 +270,8 @@ export function ComponentEditor({
     setBusy(true);
     setError(null);
     try {
-      if (componentId) await updateComponent(componentId, buildBody());
-      else await createComponent(buildBody());
-      onSaved();
+      const saved = componentId ? await updateComponent(componentId, buildBody()) : await createComponent(buildBody());
+      onSaved(saved.id);
     } catch (e) {
       playSound('error');
       setError((e as Error).message);
@@ -293,12 +296,12 @@ export function ComponentEditor({
   }
 
   // Closing a NEW component after a file was attached: the component already
-  // exists (it had to, to hold the attachment) — say so and refresh the list
-  // instead of pretending the creation was cancelled.
+  // exists (it had to, to hold the attachment) — say so and open it like a saved
+  // one, instead of pretending the creation was cancelled.
   function close() {
     if (!editing && createdId) {
-      toast('Il componente è stato creato quando hai allegato il primo file: lo trovi nell’elenco.');
-      onSaved();
+      toast('Il componente è stato creato quando hai allegato il primo file.');
+      onSaved(createdId);
       return;
     }
     onClose();

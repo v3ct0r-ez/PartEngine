@@ -45,6 +45,7 @@ function ComponentsPage() {
   // user's preferred detail tab.
   function openComponent(c: ComponentRow) {
     playSound('open');
+    setCreatedId(null);
     setSelected(c);
     setTab(prefs.defaultComponentTab);
     recordRecent({ kind: 'component', refId: c.id, label: `${c.internalCode} · ${c.name}` }).catch(() => {});
@@ -70,6 +71,8 @@ function ComponentsPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<ComponentRow | null>(null);
   const [tab, setTab] = useState<'warehouse' | 'params' | 'eco'>('warehouse');
+  // Just created: its card opens ready to type the quantity to load.
+  const [createdId, setCreatedId] = useState<string | null>(null);
 
   function openNew() {
     playSound('click');
@@ -91,6 +94,22 @@ function ComponentsPage() {
     qc.invalidateQueries({ queryKey: ['component-eco'] });
     qc.invalidateQueries({ queryKey: ['categories'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
+  }
+
+  // A new component has no stock yet: open its card where the pieces are loaded,
+  // whatever the preferred tab is, rather than leaving it to be found in the list.
+  async function onCreated(id?: string) {
+    onSaved();
+    if (!id) return;
+    try {
+      const c = await getComponent(id);
+      setCreatedId(id);
+      setSelected(c);
+      setTab('warehouse');
+      recordRecent({ kind: 'component', refId: c.id, label: `${c.internalCode} · ${c.name}` }).catch(() => {});
+    } catch {
+      /* saved anyway: it is in the list */
+    }
   }
 
   // USB/keyboard-wedge QR scanner: types the code then Enter → open the match.
@@ -188,7 +207,7 @@ function ComponentsPage() {
           ))}
         </div>
 
-        {tab === 'warehouse' && <WarehouseOperations componentId={selected.id} />}
+        {tab === 'warehouse' && <WarehouseOperations componentId={selected.id} focusQuantity={selected.id === createdId} />}
         {tab === 'params' && <ParametersPanel component={selected} categories={categories} />}
         {tab === 'eco' && <EconomicPanel componentId={selected.id} />}
 
@@ -261,7 +280,7 @@ function ComponentsPage() {
           component={toEditing(editing)}
           defaultCategory={category}
           onClose={() => setEditorOpen(false)}
-          onSaved={onSaved}
+          onSaved={onCreated}
         />
       )}
     </div>

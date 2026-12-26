@@ -33,7 +33,14 @@ const HEALTH_LABEL: Record<string, string> = {
 /** Warehouse operations for one component: stock, load/unload/transfer/adjust,
  * allocation (reserve/release) and movement history. Reused by the unified
  * components page. */
-export function WarehouseOperations({ componentId }: { componentId: string }) {
+export function WarehouseOperations({
+  componentId,
+  focusQuantity = false,
+}: {
+  componentId: string;
+  /** Start in the quantity field (a component just created). */
+  focusQuantity?: boolean;
+}) {
   const qc = useQueryClient();
   const { data: warehouses = [] } = useQuery({ queryKey: ['warehouses'], queryFn: listWarehouses });
   const stock = useQuery({ queryKey: ['stock', componentId], queryFn: () => getComponentStock(componentId) });
@@ -158,7 +165,7 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
             {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         )}
-        <input className={`${inp} w-full`} type="number" value={qty} onChange={(e) => setQty(e.target.value)}
+        <input autoFocus={focusQuantity} className={`${inp} w-full`} type="number" value={qty} onChange={(e) => setQty(e.target.value)}
           aria-label={type === 'ADJUSTMENT' ? 'Variazione quantità (±)' : 'Quantità'}
           placeholder={type === 'ADJUSTMENT' ? 'Delta (±)' : 'Quantità'} />
         {needs.includes('from') && (
