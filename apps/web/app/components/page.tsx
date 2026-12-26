@@ -28,7 +28,7 @@ export default function ComponentsRoute() {
 }
 
 function ComponentsPage() {
-  const { query, setQuery } = useUiStore();
+  const { query, setQuery, category } = useUiStore();
   const [text, setText] = useState(query);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -252,6 +252,7 @@ function ComponentsPage() {
         <ComponentEditor
           categories={categories}
           component={toEditing(editing)}
+          defaultCategory={category}
           onClose={() => setEditorOpen(false)}
           onSaved={onSaved}
         />

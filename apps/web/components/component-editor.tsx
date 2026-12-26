@@ -46,12 +46,15 @@ interface EditingComponent {
 export function ComponentEditor({
   categories,
   component,
+  defaultCategory,
   onClose,
   onSaved,
   onDeleted,
 }: {
   categories: Category[];
   component?: EditingComponent | null;
+  /** Slug a new component starts from: the category selected in the list. */
+  defaultCategory?: string;
   onClose: () => void;
   onSaved: () => void;
   /** Called after a successful delete (defaults to onSaved). */
@@ -60,8 +63,10 @@ export function ComponentEditor({
   const editing = !!component;
   const leaves = categories.filter((c) => !c.isGroup);
   const groups = categories.filter((c) => c.isGroup);
+  // Empty when no category is selected: the user picks it, rather than getting
+  // the first one of the list by mistake.
   const [categoryId, setCategoryId] = useState(
-    component?.categoryId ?? leaves[0]?.id ?? '',
+    component?.categoryId ?? leaves.find((c) => c.slug === defaultCategory)?.id ?? '',
   );
   const [internalCode, setInternalCode] = useState(component?.internalCode ?? '');
   const [name, setName] = useState(component?.name ?? '');
@@ -189,7 +194,7 @@ export function ComponentEditor({
   // (data-driven via composeNaming, so colour/dielectric/channel/footprint… all
   // flow in). A best-effort, editable suggestion that stops once the user edits.
   useEffect(() => {
-    if (codeTouched && nameTouched) return;
+    if (!category || (codeTouched && nameTouched)) return;
     try {
       const { name: autoName, code: autoCode } = composeNaming({
         categoryName: category?.name,
@@ -307,6 +312,7 @@ export function ComponentEditor({
           <Field label="Nome *" hint="Si compone da solo dalla categoria e dai parametri, es. Resistori 10kΩ 1% 0603. Se lo scrivi tu, non cambia più da solo."><input className={inp} value={name} onChange={(e) => { setNameTouched(true); setName(e.target.value); }} /></Field>
           <Field label="Categoria *" hint="Decide quali parametri compilare. Se la cambi, i parametri già inseriti vengono svuotati.">
             <select className={inp} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setParams({}); }}>
+              {!categoryId && <option value="">Scegli la categoria…</option>}
               {groups.map((g) => {
                 const opts = leaves.filter((l) => l.parentId === g.id);
                 if (opts.length === 0) return null;
@@ -332,6 +338,8 @@ export function ComponentEditor({
           <Field label="Tag (separati da virgola)" hint="Parole a tua scelta per ritrovare il componente con la ricerca, una parola ciascuna: es. arduino, audio. Maiuscole e minuscole contano."><input className={inp} value={tags} onChange={(e) => setTags(e.target.value)} /></Field>
           <Field label="Produttori / MPN alternativi (separati da virgola)" hint="Componenti equivalenti di altri produttori che tieni nella stessa giacenza."><input className={inp} value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="es. Yageo RC0603, Vishay CRCW0603" /></Field>
         </div>
+
+        {!category && <p className="mt-5 text-sm text-muted-foreground">Scegli la categoria per compilare i parametri.</p>}
 
         {templates.length > 0 && (
           <>
