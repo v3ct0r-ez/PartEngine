@@ -18,6 +18,8 @@ All notable changes to PartEngine are documented here. Versions follow
   etichette. Ora si rimpicciolisce quanto serve per starci tutto, senza tagliare il nome. Le
   parole non si spezzano più per una lettera ("MECCANIC / O"), salvo quelle lunghissime.
 - La stampa diretta usa il formato scelto in Preferenze: prima era sempre 50×30 mm.
+- Tema scuro: le freccette dei campi numerici, le tendine e le caselle di spunta seguono i colori del
+  tema, invece di restare bianche.
 
 ## [1.0.3] — 2026-12-26
 

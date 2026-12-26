@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  /* Native controls (spinners, dropdown lists, checkboxes) follow the theme. */
+  color-scheme: light;
   /* `app-bg` is the page tone; `background`/`card` are the raised surfaces
      (inputs, modals, cards) that sit above it for depth. */
   --app-bg: 220 33% 97%;
@@ -18,6 +20,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --app-bg: 226 41% 9%;
   --background: 224 35% 13%;
   --card: 224 33% 15%;
@@ -34,6 +37,20 @@ body {
   background: hsl(var(--app-bg));
   color: hsl(var(--foreground));
 }
+
+/* Up/down arrows of the number fields: two thin chevrons in the theme colours
+   instead of the native grey box. The upper half adds, the lower one subtracts. */
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 20px;
+  margin-left: 4px;
+  cursor: pointer;
+  background-color: hsl(var(--muted-foreground));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 20' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7.5 7 4l3.5 3.5M3.5 12.5 7 16l3.5-3.5'/%3E%3C/svg%3E") center / 14px 20px no-repeat;
+}
+input[type='number']::-webkit-inner-spin-button:hover { background-color: hsl(var(--primary)); }
 
 /* Frameless-window drag regions (Electron custom title bar). */
 .app-drag { -webkit-app-region: drag; }
