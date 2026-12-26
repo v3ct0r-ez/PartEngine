@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  RELATED_CATEGORIES,
   buildCategoryKeywords,
   parseQuantity,
   parseSearchQuery,
@@ -30,8 +31,19 @@ const RELATION_SORT_FIELDS: Record<string, 'category' | 'manufacturer'> = {
 /** Keep only the parameter keys the category actually defines — unknown keys
  * would otherwise be stored verbatim in the JSONB column (unvalidated data). */
 function pickKnownParams(fields: FieldTemplate[], params: Record<string, unknown>) {
-  const known = new Set(fields.map((f) => f.key));
-  return Object.fromEntries(Object.entries(params).filter(([k]) => known.has(k)));
+  const types = new Map(fields.map((f) => [f.key, f.type]));
+  return Object.fromEntries(
+    Object.entries(params)
+      .filter(([k]) => types.has(k))
+      // A choice must stay exactly as it is in its list.
+      .map(([k, v]) => [k, typeof v === 'string' && types.get(k) !== 'ENUM' ? tidy(v) : v]),
+  );
+}
+
+/** Text pasted from a web page brings tabs and spaces along: "\tSOT-23" would
+ * look right and never be found by searching SOT-23. */
+function tidy<T extends string | undefined>(text: T): T {
+  return (typeof text === 'string' ? text.replace(/[^\S\r\n]+/g, ' ').trim() : text) as T;
 }
 
 /** Collapse per-location stockLevels into a single `onHand` total (and drop the
@@ -98,16 +110,16 @@ export class ComponentsService {
 
       const component = await tx.component.create({
         data: {
-          internalCode: dto.internalCode,
-          name: dto.name,
+          internalCode: tidy(dto.internalCode),
+          name: tidy(dto.name),
           description: dto.description,
           aliases: dto.aliases ?? [],
           tags: dto.tags ?? [],
           categoryId: dto.categoryId,
           manufacturerId: dto.manufacturerId,
-          mpn: dto.mpn,
-          footprint: dto.footprint,
-          package: dto.package,
+          mpn: tidy(dto.mpn),
+          footprint: tidy(dto.footprint),
+          package: tidy(dto.package),
           minQty: dto.minQty,
           maxQty: dto.maxQty,
           idealQty: dto.idealQty,
@@ -166,20 +178,20 @@ export class ComponentsService {
 
     const saved = await this.prisma.$transaction(async (tx) => {
       const data: Prisma.ComponentUpdateInput = {
-        name: dto.name,
+        name: tidy(dto.name),
         description: dto.description,
         aliases: dto.aliases,
         tags: dto.tags,
-        mpn: dto.mpn,
-        footprint: dto.footprint,
-        package: dto.package,
+        mpn: tidy(dto.mpn),
+        footprint: tidy(dto.footprint),
+        package: tidy(dto.package),
         minQty: dto.minQty,
         maxQty: dto.maxQty,
         idealQty: dto.idealQty,
         avgPrice: dto.avgPrice,
         lastPrice: dto.lastPrice,
         currency: dto.currency,
-        ...(dto.internalCode ? { internalCode: dto.internalCode } : {}),
+        ...(dto.internalCode ? { internalCode: tidy(dto.internalCode) } : {}),
         ...(dto.categoryId ? { category: { connect: { id: dto.categoryId } } } : {}),
         ...(dto.manufacturerId
           ? { manufacturer: { connect: { id: dto.manufacturerId } } }
@@ -238,7 +250,8 @@ export class ComponentsService {
     // Explicit category from the filter sidebar takes precedence over a category
     // keyword parsed out of the free-text query.
     const categorySlug = dto.categorySlug ?? parsed.category;
-    if (categorySlug) where.category = { slug: categorySlug };
+    if (dto.categorySlug) where.category = { slug: dto.categorySlug };
+    else if (parsed.category) where.category = { slug: { in: [parsed.category, ...(RELATED_CATEGORIES[parsed.category] ?? [])] } };
     if (parsed.footprint) where.footprint = { equals: parsed.footprint, mode: 'insensitive' };
 
     // Structured numeric parameters become projection filters.

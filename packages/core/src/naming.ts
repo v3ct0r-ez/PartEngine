@@ -116,6 +116,8 @@ const NAME_DENYLIST = new Set([
   // Transformers: the ratio, the ratings and the inductance are enough.
   'transformer_type', 'primary_current', 'inductance_tolerance', 'leakage_inductance', 'primary_dcr', 'secondary_dcr',
   'working_frequency',
+  // MOSFETs and addressable LEDs: details you look up, not what you call them by.
+  'vgs_max', 'led_protocol', 'signal_rate', 'body_color',
 ]);
 
 // Text and plain-number fields that tell two parts apart. Many categories are
@@ -198,7 +200,7 @@ export function composeNaming(opts: {
       nameParts.push(token);
       codeParts.push(compact(token));
     } else if (f.type === 'STRING' && f.key === 'package') {
-      const token = String(raw);
+      const token = String(raw).trim();
       nameParts.push(token);
       codeParts.push(compact(token));
     } else if (f.type === 'STRING' && (f.required || NAME_TEXT_KEYS.has(f.key))) {

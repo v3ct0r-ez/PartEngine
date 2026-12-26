@@ -159,6 +159,10 @@ describe('different parts of the default categories get different codes', () => 
     ['encoders', { pulses_per_rev: 20 }, { pulses_per_rev: 24 }],
     ['resistor_networks', { resistance: '10k', elements: 4 }, { resistance: '10k', elements: 8 }],
     ['transformers', { turns_ratio: '1:10', inductance: '7u' }, { turns_ratio: '1:10', inductance: '10u' }],
+    ['addressable_leds', { color: 'RGB', chip: 'WS2812B', footprint: '5050' }, { color: 'RGB', chip: 'SK6812', footprint: '5050' }],
+    ['leds', { color: 'Bianco', color_temperature: '3000K' }, { color: 'Bianco', color_temperature: '6000K' }],
+    ['switches', { type: 'Toggle', contacts: 'SPST' }, { type: 'Toggle', contacts: 'DPDT' }],
+    ['terminal_blocks', { positions: 2, connection: 'A vite' }, { positions: 2, connection: 'Push-in' }],
     ['batteries', { capacity: '2000mAh', form_factor: '18650' }, { capacity: '2000mAh', form_factor: '21700' }],
   ])('%s %o / %o', (slug, a, b) => {
     expect(named(slug, a).code).not.toBe(named(slug, b).code);
@@ -171,6 +175,12 @@ describe('different parts of the default categories get different codes', () => 
     same('buck_converters', { vout: '5' }, { adjustable: false, mount: 'SMD' });
     same('connectors', { type: 'A Vite', pins: 2 }, { wire_range: '14-26 AWG' });
     same('wireless_modules', { protocol: 'LoRa', frequency: '930M' }, { frequency_min: '803M', frequency_max: '930M', antenna_connector: 'IPEX' });
+    same('mosfets', { channel: 'N', vds: '30' }, { vgs_max: '20' });
+    same('sensors', { measurand: 'Temperatura' }, { mount: 'SMD', i2c_address: '0x44 / 0x45' });
+    same('addressable_leds', { color: 'RGBW', chip: 'SK6812' }, {
+      led_protocol: '1 filo', signal_rate: '800k', body_color: 'Nero', viewing_angle: '120', mount: 'SMD',
+      channel_current: 'RGB 8 mA, W 16,5 mA', channel_intensity: 'R 200-385 mcd', channel_wavelength: 'R 617-625 nm',
+    });
     same('relays', { coil_voltage: '230' }, { coil_type: 'AC' });
     same('transformers', { turns_ratio: '1:10', inductance: '7u' }, {
       transformer_type: 'Elevatore', primary_current: '0.6', inductance_tolerance: '20', leakage_inductance: '0.4u',
@@ -178,6 +188,9 @@ describe('different parts of the default categories get different codes', () => 
     });
   });
   it('reads naturally', () => {
+    expect(named('addressable_leds', { color: 'RGBW', chip: 'SK6812', color_temperature: '3000K', voltage_min: '3.7V', voltage_max: '5.5V', footprint: '5050' }))
+      .toEqual({ name: 'LED indirizzabili RGBW SK6812 3000K 3.7V 5.5V 5050', code: 'D-RGBW-SK6812-3000K-3.7V-5.5V-5050' });
+    expect(named('bjts', { type: 'NPN', package: '\tSOT-23' }).name).toMatch(/ NPN SOT-23$/);
     expect(named('screws', { thread: 'M3', length: '10 mm', head: 'Svasata', material: 'Inox' }).name).toMatch(/M3 10 mm Svasata Inox$/);
     expect(named('transformers', { turns_ratio: '1:10', inductance: '7u' }).code).toBe('T-1X10-7UH');
     expect(named('terminal_blocks', { positions: 2, pitch: '5.08' }).code).toMatch(/-5\.08$/);

@@ -62,3 +62,26 @@ test('a component just created opens ready to load its pieces', async ({ page })
   await page.getByLabel('Ricerca', { exact: true }).fill(code);
   await expect(page.getByRole('cell', { name: code })).toBeVisible();
 });
+
+test('changing category keeps the parameters the two have in common', async ({ page }) => {
+  await page.goto('/components');
+  await page.getByRole('button', { name: '+ Nuovo', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const category = dialog.getByLabel(/^Categoria/);
+  await category.selectOption({ label: 'LED' });
+  await dialog.getByLabel(/^Colore/).selectOption('RGBW');
+  await dialog.getByLabel(/^Tensione diretta/).fill('3.2');
+  await dialog.getByLabel(/^Footprint/).selectOption('5050');
+  await expect(dialog.getByLabel(/^Codice interno/)).toHaveValue('D-RGBW-3.2V-5050');
+
+  await category.selectOption({ label: 'LED indirizzabili' });
+  await expect(dialog.getByLabel(/^Colori/)).toHaveValue('RGBW');
+  await dialog.getByLabel(/^Driver integrato/).fill('SK6812');
+  await dialog.getByLabel(/^Temperatura del bianco/).fill('3000K');
+  await expect(dialog.getByLabel(/^Codice interno/)).toHaveValue('D-RGBW-SK6812-3000K-5050');
+
+  // Nothing in common: nothing left over.
+  await category.selectOption({ label: 'Resistori' });
+  await expect(dialog.getByLabel(/^Footprint/)).toHaveValue('');
+  await expect(dialog.getByRole('button', { name: 'Salva' })).toBeDisabled();
+});

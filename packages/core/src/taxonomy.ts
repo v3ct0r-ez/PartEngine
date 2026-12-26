@@ -97,16 +97,27 @@ export const TAXONOMY: TaxonomyGroup[] = [
         Q('vr_reverse', 'Tensione inversa Vr', 'V'), Q('vz_zener', 'Tensione Zener Vz', 'V'),
         Q('power', 'Potenza', 'W'), ST('package', 'Package') ] },
       { slug: 'leds', name: 'LED', codePrefix: 'D', fields: [
-        EN('color', 'Colore', ['Rosso', 'Verde', 'Blu', 'Bianco', 'Giallo', 'Arancione', 'RGB', 'IR', 'UV']),
+        EN('color', 'Colore', ['Rosso', 'Verde', 'Blu', 'Bianco', 'Giallo', 'Arancione', 'RGB', 'RGBW', 'IR', 'UV']),
+        Q('color_temperature', 'Temperatura del bianco', 'K'),
         Q('vf', 'Tensione diretta', 'V'), Q('if_forward', 'Corrente diretta', 'A'),
         Q('luminous_intensity', 'Intensità luminosa', 'mcd'), Q('wavelength', 'Lunghezza d\'onda', 'nm'),
         Q('viewing_angle', 'Angolo di visione', '°'), EN('mount', 'Montaggio', MOUNT), EN('footprint', 'Footprint', [...FOOTPRINT, '2835', '3528', '5050', '3 mm', '5 mm', '10 mm']) ] },
+      // With a driver inside (WS2812, SK6812…): they need a supply and a data signal.
+      { slug: 'addressable_leds', name: 'LED indirizzabili', codePrefix: 'D', fields: [
+        EN('color', 'Colori', ['RGB', 'RGBW', 'RGB + 2 bianchi', 'Bianco']), ST('chip', 'Driver integrato'),
+        Q('color_temperature', 'Temperatura del bianco', 'K'), ...SUPPLY,
+        EN('led_protocol', 'Segnale dati', ['1 filo', '1 filo + riserva', '2 fili (dati e clock)']),
+        Q('signal_rate', 'Velocità dati', 'bit/s'), ST('channel_current', 'Corrente per colore'),
+        ST('channel_intensity', 'Intensità per colore'), ST('channel_wavelength', 'Lunghezza d\'onda per colore'),
+        Q('viewing_angle', 'Angolo di visione', '°'), EN('body_color', 'Colore del corpo', ['Bianco', 'Nero']),
+        EN('mount', 'Montaggio', MOUNT),
+        EN('footprint', 'Footprint', ['1010', '1515', '2020', '2427', '3535', '5050', '5 mm', '8 mm']) ] },
       { slug: 'bjts', name: 'Transistor BJT', codePrefix: 'Q', fields: [
         EN('type', 'Tipo', ['NPN', 'PNP'], true), Q('vceo', 'VCEO', 'V'), Q('ic', 'Corrente IC', 'A'),
         NU('hfe', 'hFE'), Q('ft', 'Freq. transizione', 'Hz'), Q('power', 'Potenza', 'W'), ST('package', 'Package') ] },
       { slug: 'mosfets', name: 'MOSFET', codePrefix: 'Q', fields: [
         EN('channel', 'Canale', ['N', 'P'], true), Q('vds', 'VDS', 'V'), Q('id', 'ID', 'A'),
-        Q('rds_on', 'RDS(on)', 'Ω'), Q('vgs_th', 'VGS(th)', 'V'), Q('gate_charge', 'Carica gate', 'C'),
+        Q('rds_on', 'RDS(on)', 'Ω'), Q('vgs_th', 'VGS(th)', 'V'), Q('vgs_max', 'VGS max', 'V'), Q('gate_charge', 'Carica gate', 'C'),
         Q('power', 'Potenza', 'W'), BO('logic_level', 'Logic level'), ST('package', 'Package') ] },
       { slug: 'thyristors', name: 'TRIAC / SCR', codePrefix: 'Q', fields: [
         EN('type', 'Tipo', ['TRIAC', 'SCR', 'DIAC'], true), Q('vdrm', 'VDRM', 'V'), Q('it_rms', 'Corrente IT(rms)', 'A'),
@@ -208,7 +219,8 @@ export const TAXONOMY: TaxonomyGroup[] = [
         Q('voltage_rating', 'Tensione nominale', 'V'), ST('wire_range', 'Sezione cavo') ] },
       { slug: 'terminal_blocks', name: 'Morsettiere', codePrefix: 'X', fields: [
         NU('positions', 'Posizioni'), ST('pitch', 'Passo'), Q('current_rating', 'Corrente nominale', 'A'),
-        Q('voltage_rating', 'Tensione nominale', 'V'), ST('wire_gauge', 'Sezione cavo'), EN('mount', 'Montaggio', MOUNT) ] },
+        Q('voltage_rating', 'Tensione nominale', 'V'), ST('wire_gauge', 'Sezione cavo'),
+        EN('connection', 'Connessione', ['A vite', 'A molla', 'Push-in', 'A leva', 'Estraibile']), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'cables', name: 'Cavi', codePrefix: 'W', fields: [
         NU('conductors', 'Conduttori'), ST('gauge', 'Sezione (AWG)'), Q('length', 'Lunghezza', 'm'),
         BO('shielded', 'Schermato'), Q('voltage_rating', 'Tensione nominale', 'V') ] },
@@ -226,12 +238,14 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'sensors', name: 'Sensori', codePrefix: 'SEN', fields: [
         EN('measurand', 'Grandezza', ['Temperatura', 'Umidità', 'Pressione', 'Luce', 'Movimento', 'Corrente', 'Gas', 'Distanza', 'IMU', 'Hall', 'Tensione', 'Suono', 'Peso', 'Vibrazione', 'Livello']),
         EN('interface', 'Interfaccia', ['Analogico', 'I2C', 'SPI', 'UART', 'PWM', '1-Wire']),
-        ...SUPPLY, ST('range', 'Range'), ST('accuracy', 'Accuratezza') ] },
+        ...SUPPLY, ST('range', 'Range'), ST('accuracy', 'Accuratezza'), ST('i2c_address', 'Indirizzo I2C'),
+        EN('mount', 'Montaggio', MOUNT), ST('package', 'Package') ] },
       { slug: 'wireless_modules', name: 'Moduli wireless', codePrefix: 'MOD', fields: [
         EN('protocol', 'Protocollo', ['WiFi', 'Bluetooth', 'BLE', 'LoRa', 'Zigbee', 'NRF24', 'Sub-GHz', 'RFID/NFC']),
         Q('frequency', 'Frequenza', 'Hz'), Q('frequency_min', 'Frequenza min', 'Hz'), Q('frequency_max', 'Frequenza max', 'Hz'),
         EN('interface', 'Interfaccia', ['UART', 'SPI', 'I2C', 'USB']),
-        ...SUPPLY, ST('tx_power', 'Potenza TX'), ST('antenna_connector', 'Connettore antenna') ] },
+        ...SUPPLY, ST('tx_power', 'Potenza TX'), ST('antenna_connector', 'Connettore antenna'),
+        ST('chip', 'Chip'), EN('mount', 'Montaggio', MOUNT), ST('case_size', 'Dimensioni') ] },
       { slug: 'gps_gsm_modules', name: 'Moduli GPS/GSM', codePrefix: 'MOD', fields: [
         EN('type', 'Tipo', ['GPS', 'GSM', 'GPRS', 'LTE', 'NB-IoT', 'GNSS']),
         EN('interface', 'Interfaccia', ['UART', 'USB', 'SPI']), ...SUPPLY ] },
@@ -268,7 +282,9 @@ export const TAXONOMY: TaxonomyGroup[] = [
         EN('type', 'Tipo', ['Meccanico', 'SSR']), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'switches', name: 'Interruttori', codePrefix: 'S', fields: [
         EN('type', 'Tipo', ['Toggle', 'Slide', 'Rocker', 'Rotary', 'DIP']), NU('poles', 'Poli'),
-        Q('current_rating', 'Corrente nominale', 'A'), Q('voltage_rating', 'Tensione nominale', 'V'), EN('mount', 'Montaggio', MOUNT) ] },
+        EN('contacts', 'Contatti', ['SPST', 'SPDT', 'DPST', 'DPDT', '3PDT', '4PDT']),
+        Q('current_rating', 'Corrente nominale', 'A'), Q('voltage_rating', 'Tensione nominale', 'V'),
+        ST('pitch', 'Passo'), EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'push_buttons', name: 'Pulsanti', codePrefix: 'S', fields: [
         EN('type', 'Tipo', ['Tattile', 'Momentaneo', 'Bistabile']), Q('current_rating', 'Corrente nominale', 'A'),
         ST('dimensions', 'Dimensioni'), ST('actuation_force', 'Forza attuazione'), EN('mount', 'Montaggio', MOUNT) ] },

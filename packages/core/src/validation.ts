@@ -93,6 +93,20 @@ export function validateParameters(
   return errors;
 }
 
+/**
+ * The parameters that still make sense in another category: same key, and a value
+ * its field accepts. Moving a part from one category to another keeps them.
+ */
+export function carryParameters(
+  fields: readonly FieldTemplate[],
+  params: Record<string, unknown>,
+): Record<string, unknown> {
+  const known = new Set(fields.map((f) => f.key));
+  const kept = Object.fromEntries(Object.entries(params).filter(([k]) => known.has(k)));
+  for (const e of validateParameters(fields, kept)) delete kept[e.field];
+  return kept;
+}
+
 export interface ProjectedValue {
   fieldKey: string;
   numeric: number | null;

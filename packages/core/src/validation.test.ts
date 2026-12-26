@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FieldTemplate } from './category-fields.js';
 import {
   MAX_PARAM_MAGNITUDE,
+  carryParameters,
   isStorableNumber,
   projectParameters,
   validateParameters,
@@ -129,5 +130,18 @@ describe('projectParameters', () => {
       { fieldKey: 'r', numeric: null, text: null, boolean: null },
       { fieldKey: 'pins', numeric: null, text: null, boolean: null },
     ]);
+  });
+});
+
+describe('carryParameters', () => {
+  it('keeps what the other category accepts, and nothing else', () => {
+    const fields = [
+      f({ key: 'mount', type: 'ENUM', options: ['SMD', 'THT'] }),
+      f({ key: 'color', type: 'ENUM', options: ['RGBW'], required: true }),
+      f({ key: 'pitch', type: 'STRING' }),
+      f({ key: 'voltage', type: 'QUANTITY', unit: 'V' }),
+    ];
+    expect(carryParameters(fields, { mount: 'SMD', color: 'Rosso', pitch: '5', pins: 2, voltage: 'boh' })).toEqual({ mount: 'SMD', pitch: '5' });
+    expect(carryParameters([], { a: 1 })).toEqual({});
   });
 });

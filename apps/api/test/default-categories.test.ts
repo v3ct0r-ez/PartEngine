@@ -82,7 +82,7 @@ describeDb('default categories after an update', () => {
   it('a 1.0.1 warehouse receives the categories added since', async () => {
     const old = new Set((JSON.parse(readFileSync(path.join(__dirname, 'fixtures', 'parameters-1.0.1.json'), 'utf8')) as { slug: string }[]).map((c) => c.slug));
     const added = TAXONOMY.flatMap((g) => g.categories).filter((c) => !old.has(c.slug));
-    expect(added).toHaveLength(17); // 16 in 1.0.2, fuse_holders in 1.0.4
+    expect(added).toHaveLength(18); // 16 in 1.0.2, fuse_holders in 1.0.4, addressable_leds in 1.0.5
     const slugs = added.map((c) => c.slug);
     await ctx.prisma.category.deleteMany({ where: { slug: { in: [...slugs, 'audio'] } } });
     await ctx.prisma.defaultCategory.deleteMany({ where: { slug: { in: slugs } } });

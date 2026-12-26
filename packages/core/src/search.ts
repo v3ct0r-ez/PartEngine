@@ -60,6 +60,7 @@ const CATEGORY_KEYWORDS: Record<string, string> = {
   connettore: 'connectors',
   connector: 'connectors',
   led: 'leds',
+  neopixel: 'addressable_leds',
   batteria: 'batteries',
   battery: 'batteries',
   fusibile: 'fuses',
@@ -120,6 +121,9 @@ const CATEGORY_KEYWORDS: Record<string, string> = {
   cicalino: 'buzzers_speakers',
   altoparlante: 'buzzers_speakers',
 };
+
+/** Looking for the first one means looking in the others too: they are all LEDs. */
+export const RELATED_CATEGORIES: Record<string, string[]> = { leds: ['addressable_leds'] };
 
 const FOOTPRINTS = new Set([
   '0201', '0402', '0603', '0805', '1206', '1210', '1812', '2010', '2512', '2835', '3528', '5050',

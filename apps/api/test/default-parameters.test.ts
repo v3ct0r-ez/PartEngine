@@ -10,6 +10,12 @@ const migration = (name: string) => read('..', 'prisma', 'migrations', name, 'mi
 const MIGRATION = migration('20261228000000_default_parameters');
 const MORE = migration('20261229000000_more_parameters'); // 1.0.4
 const TRANSFORMERS = migration('20261230000000_transformer_parameters'); // 1.0.5
+const REVIEW = migration('20261231000000_parts_review'); // 1.0.5
+/** One statement at a time: a prepared one takes a single command. */
+const review = async (tx: Prisma.TransactionClient) => {
+  const at = REVIEW.indexOf('$migration$;') + '$migration$;'.length;
+  for (const sql of [REVIEW.slice(0, at), ...REVIEW.slice(at).split(/;\n/)]) if (sql.trim()) await tx.$executeRawUnsafe(sql);
+};
 /** The parameters 1.0.0 and 1.0.1 shipped with. */
 const OLD = JSON.parse(read('fixtures', 'parameters-1.0.1.json')) as { slug: string; fields: FieldTemplate[] }[];
 
@@ -66,6 +72,7 @@ describeDb('default parameters after an update', () => {
       await tx.$executeRawUnsafe(MIGRATION);
       await tx.$executeRawUnsafe(MORE);
       await tx.$executeRawUnsafe(TRANSFORMERS);
+      await review(tx);
       for (const leaf of taxonomyLeaves()) {
         // Categories added after 1.0.2 come from taxonomy.ts, not from here.
         if (!OLD.some((o) => o.slug === leaf.slug)) continue;
@@ -78,6 +85,7 @@ describeDb('default parameters after an update', () => {
       await tx.$executeRawUnsafe(MIGRATION);
       await tx.$executeRawUnsafe(MORE);
       await tx.$executeRawUnsafe(TRANSFORMERS);
+      await review(tx);
       expect(await tx.categoryField.findMany({ orderBy: { id: 'asc' } })).toEqual(once);
     });
   });
@@ -116,6 +124,28 @@ describeDb('default parameters after an update', () => {
       const after = await keysOf(tx, 'transformers');
       expect(after.slice(0, keys.length)).toEqual(keys); // an own parameter: the new ones go last
       expect(after).toHaveLength(keys.length + 10);
+    });
+  });
+
+  it('1.0.5 adds what a real warehouse was missing, and cleans pasted text', async () => {
+    await onOldWarehouse(async (tx) => {
+      await tx.$executeRawUnsafe(MIGRATION);
+      await tx.$executeRawUnsafe(MORE);
+      const get = (id: string) => tx.component.findUniqueOrThrow({ where: { id }, include: { parameterValues: true } });
+      const bjt = await part(tx, 'bjts', { type: 'NPN', package: '\tSOT-23' }, { package: { text: '\tSOT-23' } });
+      await tx.component.update({ where: { id: bjt }, data: { footprint: '\tSOT-23', name: 'BJT NPN \tSOT-23' } });
+      const cap = await part(tx, 'capacitors', { capacitance: '10u', case_size: '6.3x5.4 mm' }, { capacitance: { numeric: 1e-5 } });
+      const mine = ['Rosso', 'Il mio'];
+      await tx.categoryField.update({ where: { id: (await field(tx, 'leds', 'color')).id }, data: { options: mine } });
+      const before = await get(cap);
+      await review(tx);
+
+      expect(await get(cap)).toEqual(before);
+      const b = await get(bjt);
+      expect([b.footprint, b.name, b.parameters]).toEqual(['SOT-23', 'BJT NPN SOT-23', { type: 'NPN', package: 'SOT-23' }]);
+      expect(b.parameterValues.map((v) => v.text)).toEqual(['SOT-23']);
+      expect((await field(tx, 'leds', 'color')).options).toEqual(mine);
+      expect(await keysOf(tx, 'sensors')).toEqual(expect.arrayContaining(['package', 'mount', 'i2c_address']));
     });
   });
 

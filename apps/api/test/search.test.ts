@@ -39,6 +39,17 @@ describeDb('component search', () => {
     expect(codes(r)).toEqual(['C100N']);
   });
 
+  it('pasted tabs and spaces are not saved, and "led" also finds the addressable ones', async () => {
+    const q = await newComponent(ctx, { slug: 'bjts', name: `BJT \t${tag}led `, parameters: { type: 'NPN', package: '\tSOT-23 ' } });
+    expect([q.name, q.parameters]).toEqual([`BJT ${tag}led`, { type: 'NPN', package: 'SOT-23' }]);
+    const led = await newComponent(ctx, { slug: 'addressable_leds', name: `LED ${tag}led`, parameters: { color: 'RGBW', chip: 'SK6812', voltage_min: '3.7V', voltage_max: '5.5V' } });
+    for (const text of ['led', 'led 5V', 'neopixel']) {
+      const r = await ctx.components.search({ q: `${text} ${tag}led` } as never);
+      expect(r.items.map((i) => i.id), text).toEqual([led.id]);
+    }
+    await ctx.prisma.component.deleteMany({ where: { id: { in: [q.id, led.id] } } });
+  });
+
   it('sorts by a quantity unit-aware', async () => {
     const r = await ctx.components.search({ q: tag, sortField: 'capacitance', sortDir: 'asc', limit: 50 } as never);
     expect(codes(r)).toEqual(['C1P5', 'C2P2', 'C6P8', 'C100N', 'C3U3']);

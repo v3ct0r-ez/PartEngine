@@ -15,6 +15,7 @@ import {
 } from '@/lib/api';
 import { getComponent } from '@/lib/api';
 import {
+  carryParameters,
   categoryCodePrefix,
   composeNaming,
   takesPrefix,
@@ -40,6 +41,15 @@ interface EditingComponent {
   tags?: string[];
   parameters?: Record<string, unknown>;
 }
+
+const toTemplate = (f: CategoryField): FieldTemplate => ({
+  key: f.key,
+  label: f.label,
+  type: f.type,
+  unit: f.unit ?? undefined,
+  options: f.options ?? undefined,
+  required: f.required,
+});
 
 /** Modal to create / edit / delete a component. Dynamic fields come from the
  * selected category (data-driven), so user-created categories work too. */
@@ -140,18 +150,13 @@ export function ComponentEditor({
   const category = categories.find((c) => c.id === categoryId);
   const fields = category?.fields ?? [];
 
-  const templates: FieldTemplate[] = useMemo(
-    () =>
-      fields.map((f: CategoryField) => ({
-        key: f.key,
-        label: f.label,
-        type: f.type,
-        unit: f.unit ?? undefined,
-        options: f.options ?? undefined,
-        required: f.required,
-      })),
-    [fields],
-  );
+  const templates: FieldTemplate[] = useMemo(() => fields.map(toTemplate), [fields]);
+
+  function changeCategory(id: string) {
+    const next = categories.find((c) => c.id === id)?.fields ?? [];
+    setCategoryId(id);
+    setParams((p) => carryParameters(next.map(toTemplate), p));
+  }
 
   const fieldErrors = useMemo(() => {
     const list = validateParameters(templates, params);
@@ -317,8 +322,8 @@ export function ComponentEditor({
         <div className="grid grid-cols-2 gap-3">
           <Field label="Codice interno *" hint="Il codice unico del componente nel tuo magazzino, stampato sulle etichette. Si compone da solo dal prefisso della categoria e dai parametri; se lo scrivi tu, non cambia più da solo."><input className={inp} value={internalCode} onChange={(e) => { setCodeTouched(true); setInternalCode(e.target.value); }} /></Field>
           <Field label="Nome *" hint="Si compone da solo dalla categoria e dai parametri, es. Resistori 10kΩ 1% 0603. Se lo scrivi tu, non cambia più da solo."><input className={inp} value={name} onChange={(e) => { setNameTouched(true); setName(e.target.value); }} /></Field>
-          <Field label="Categoria *" hint="Decide quali parametri compilare. Se la cambi, i parametri già inseriti vengono svuotati.">
-            <select className={inp} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setParams({}); }}>
+          <Field label="Categoria *" hint="Decide quali parametri compilare. Se la cambi, restano i parametri che le due categorie hanno in comune.">
+            <select className={inp} value={categoryId} onChange={(e) => changeCategory(e.target.value)}>
               {!categoryId && <option value="">Scegli la categoria…</option>}
               {groups.map((g) => {
                 const opts = leaves.filter((l) => l.parentId === g.id);

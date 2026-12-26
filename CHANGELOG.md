@@ -16,6 +16,14 @@ All notable changes to PartEngine are documented here. Versions follow
 - **Trasformatori**: dieci parametri in più, per descrivere anche quelli SMD e a impulsi: tipo, corrente
   del primario, induttanza con la sua tolleranza, induttanza dispersa, resistenza di primario e
   secondario, frequenza di lavoro, montaggio e formato. I dati già inseriti restano come sono.
+- **Nuova categoria LED indirizzabili** (WS2812, SK6812 e simili), con quello che serve per usarli:
+  driver integrato, alimentazione, segnale e velocità dei dati, temperatura del bianco, corrente,
+  intensità e lunghezza d'onda di ogni colore. Cercando "led" si trovano insieme agli altri.
+- **Altri parametri**, dalla verifica di un magazzino reale: temperatura del bianco e colore RGBW (LED),
+  package, montaggio e indirizzo I2C (sensori), chip, montaggio e dimensioni (moduli wireless), contatti
+  e passo (interruttori), tipo di connessione (morsettiere), VGS massima (MOSFET).
+- **Cambio di categoria**: spostando un componente restano i parametri che le due categorie hanno in
+  comune. Prima si svuotavano tutti.
 - **Suoni su ogni interazione**: nuovi suoni per la stampa delle etichette e per la chiusura delle
   finestre, e nessun pulsante, elenco, casella o salvataggio resta muto. Clic, aperture e chiusure si
   disattivano insieme in Preferenze, dove si possono anche ascoltare.
@@ -23,6 +31,8 @@ All notable changes to PartEngine are documented here. Versions follow
 ### Correzioni
 - **Caselle di spunta**: cambiano solo cliccando dentro il quadratino. Prima bastava un clic sulla
   scritta o nello spazio accanto, e un parametro come "Polarizzato" si attivava senza accorgersene.
+- **Testi incollati**: tabulazioni e spazi copiati da un sito vengono tolti al salvataggio, e anche dai
+  componenti già inseriti. Cercando "SOT-23" un componente così non si trovava.
 
 ## [1.0.4] — 2026-12-26
 
