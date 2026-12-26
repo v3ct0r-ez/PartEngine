@@ -3,6 +3,22 @@
 All notable changes to PartEngine are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] — 2026-12-26
+
+### Novità
+- **Avviso di aggiornamento** rinnovato: mostra le novità della versione, l'avanzamento del download
+  in MB e si può rimandare con "Più tardi" (si riapre dall'etichetta in basso a sinistra).
+
+### Correzioni
+- Se il download di un aggiornamento fallisce, l'app lo segnala e permette di riprovare: prima
+  l'avviso spariva senza spiegazioni.
+
+### Sicurezza
+- Servizio API aggiornato a NestJS 11 ed Express 5: chiude l'ultima vulnerabilità nota.
+
+### Note
+- Nessuna modifica al database.
+
 ## [1.0.1] — 2026-12-26
 
 ### Sicurezza
@@ -75,5 +91,6 @@ web/API stack.
 - Lo schema `0_init` è quello della 1.0.0 ed è congelato: le modifiche future al database
   arrivano come nuove migrazioni.
 
+[1.0.2]: https://github.com/v3ct0r-ez/PartEngine/releases/tag/v1.0.2
 [1.0.1]: https://github.com/v3ct0r-ez/PartEngine/releases/tag/v1.0.1
 [1.0.0]: https://github.com/v3ct0r-ez/PartEngine/releases/tag/v1.0.0

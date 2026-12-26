@@ -7,6 +7,9 @@ export interface DesktopUpdaterState {
   latestVersion: string | null;
   releaseNotes: string | null;
   percent: number;
+  /** Bytes; absent in versions before 1.0.2. */
+  transferred?: number;
+  total?: number;
   error: string | null;
 }
 

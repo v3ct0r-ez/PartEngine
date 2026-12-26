@@ -41,12 +41,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </div>
             </aside>
             <div className="flex-1 overflow-auto">
-              <UpdateBanner />
               <div className="flex items-center justify-end gap-1 border-b border-border bg-card px-6 py-2">
                 <MobileNav />
                 <NotificationsBell />
                 <AccountMenu />
               </div>
+              <UpdateBanner />
               <main className="p-6">
                 <RouteErrorBoundary>{children}</RouteErrorBoundary>
               </main>

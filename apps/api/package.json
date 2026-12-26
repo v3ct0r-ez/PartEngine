@@ -1,6 +1,6 @@
 {
   "name": "@partengine/api",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "scripts": {
     "build": "nest build",
@@ -16,14 +16,14 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@nestjs/common": "^10.4.0",
-    "@nestjs/config": "^3.2.0",
-    "@nestjs/core": "^10.4.0",
-    "@nestjs/jwt": "^10.2.0",
-    "@nestjs/passport": "^10.0.3",
-    "@nestjs/platform-express": "^10.4.0",
-    "@nestjs/swagger": "^7.4.0",
-    "@nestjs/throttler": "^6.2.0",
+    "@nestjs/common": "^11.2.15",
+    "@nestjs/config": "^4.0.4",
+    "@nestjs/core": "^11.2.15",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/passport": "^11.0.5",
+    "@nestjs/platform-express": "^11.2.15",
+    "@nestjs/swagger": "^11.4.8",
+    "@nestjs/throttler": "^6.5.0",
     "@partengine/core": "workspace:*",
     "@prisma/client": "^5.20.0",
     "argon2": "^0.41.1",
@@ -36,7 +36,7 @@
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
-    "@nestjs/cli": "^10.4.0",
+    "@nestjs/cli": "^11.0.24",
     "@types/node": "^22.7.0",
     "@types/passport-jwt": "^4.0.1",
     "@types/pg": "^8.11.10",

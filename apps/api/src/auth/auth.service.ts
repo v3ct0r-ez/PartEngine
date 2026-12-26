@@ -4,7 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import type { Role } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
@@ -40,7 +40,7 @@ export class AuthService {
     const payload = { sub: userId, email, role };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: jwtAccessSecret(),
-      expiresIn: process.env.JWT_ACCESS_TTL ?? '15m',
+      expiresIn: (process.env.JWT_ACCESS_TTL ?? '15m') as JwtSignOptions['expiresIn'],
     });
 
     // Refresh token is opaque; only its hash is stored, so a DB leak can't replay it.

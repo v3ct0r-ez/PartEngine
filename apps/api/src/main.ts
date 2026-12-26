@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
@@ -9,7 +10,10 @@ async function bootstrap() {
   // Fail fast on a missing/placeholder JWT secret (see auth/secrets.ts).
   jwtAccessSecret();
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Express 5 defaults to a flat query parser: the range filters of the
+  // component search (ranges[0][field]=…) need the nested one.
+  app.set('query parser', 'extended');
 
   app.use(helmet());
   // Explicit allow-list only. The browser normally reaches the API through the
@@ -30,7 +34,7 @@ async function bootstrap() {
     const config = new DocumentBuilder()
       .setTitle('PartEngine API')
       .setDescription('Enterprise WMS for electronic components')
-      .setVersion('0.0.1')
+      .setVersion(process.env.APP_VERSION ?? '1.0.2')
       .addBearerAuth()
       .build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));

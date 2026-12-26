@@ -28,16 +28,20 @@ export interface UpdaterState {
   latestVersion: string | null;
   releaseNotes: string | null;
   percent: number;
+  transferred: number;
+  total: number;
   error: string | null;
 }
 
 export class UpdaterManager {
   private state: UpdaterState = {
     phase: 'idle',
-    currentVersion: autoUpdater.currentVersion?.version ?? '1.0.1',
+    currentVersion: autoUpdater.currentVersion?.version ?? '1.0.2',
     latestVersion: null,
     releaseNotes: null,
     percent: 0,
+    transferred: 0,
+    total: 0,
     error: null,
   };
 
@@ -63,7 +67,12 @@ export class UpdaterManager {
     );
     autoUpdater.on('update-not-available', () => this.set({ phase: 'not-available' }));
     autoUpdater.on('download-progress', (p) =>
-      this.set({ phase: 'downloading', percent: Math.round(p.percent) }),
+      this.set({
+        phase: 'downloading',
+        percent: Math.round(p.percent),
+        transferred: p.transferred,
+        total: p.total,
+      }),
     );
     autoUpdater.on('update-downloaded', (info) =>
       this.set({ phase: 'downloaded', latestVersion: info.version, percent: 100 }),
@@ -111,7 +120,7 @@ export class UpdaterManager {
 
   async download(): Promise<UpdaterState> {
     try {
-      this.set({ phase: 'downloading', percent: 0 });
+      this.set({ phase: 'downloading', percent: 0, transferred: 0, total: 0, error: null });
       await autoUpdater.downloadUpdate();
     } catch (err) {
       this.set({ phase: 'error', error: (err as Error).message });

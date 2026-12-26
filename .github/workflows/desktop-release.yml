@@ -63,6 +63,10 @@ jobs:
           # Copy compiled dist + generated Prisma client, strip .bin, stage web
           node apps/desktop/scripts/prepare-bundles.mjs
 
+      - name: Release notes from CHANGELOG.md (fails when the version has none)
+        shell: bash
+        run: node apps/desktop/scripts/release-notes.mjs "${APP_VERSION:-}"
+
       - name: Build & publish installer
         working-directory: apps/desktop
         env:
@@ -76,6 +80,13 @@ jobs:
           else
             pnpm exec electron-builder --win --config electron-builder.yml --publish never
           fi
+
+      - name: Copy the notes to the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: gh release edit "$GITHUB_REF_NAME" --notes-file apps/desktop/static/release-notes.md
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

@@ -31,6 +31,7 @@ asar: false
 files:
   - dist/**/*
   - static/**/*
+  - '!static/release-notes.md' # only read by electron-builder (→ latest.yml)
   - package.json
   - node_modules/**/*
 
