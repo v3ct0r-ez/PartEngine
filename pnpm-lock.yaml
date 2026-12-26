@@ -21,7 +21,7 @@ overrides:
 
 patchedDependencies:
   app-builder-lib@25.1.8:
-    hash: 898bc5955ec5c13266a79db8af4ea974133788c4d1f100a28bccae0871a8a057
+    hash: a26d877b82a676b88b972b168eb7b7be090a7dcc46691c567fc1d023c70e68f1
     path: patches/app-builder-lib@25.1.8.patch
   embedded-postgres@17.10.0-beta.17:
     hash: 57f46f26759dc7e941ca0bd0dbe4a364ec761390abeb859e0ab86163cb1270b2
@@ -5338,6 +5338,14 @@ snapshots:
       chai: 5.3.3
       tinyrainbow: 1.2.0
 
+  '@vitest/mocker@2.1.9(vite@5.4.21(@types/node@22.19.21)(terser@5.48.0))':
+    dependencies:
+      '@vitest/spy': 2.1.9
+      estree-walker: 3.0.3
+      magic-string: 0.30.21
+    optionalDependencies:
+      vite: 5.4.21(@types/node@22.19.21)(terser@5.48.0)
+
   '@vitest/mocker@2.1.9(vite@5.4.21(@types/node@24.19.5)(terser@5.48.0))':
     dependencies:
       '@vitest/spy': 2.1.9
@@ -5544,7 +5552,7 @@ snapshots:
 
   app-builder-bin@5.0.0-alpha.10: {}
 
-  app-builder-lib@25.1.8(patch_hash=898bc5955ec5c13266a79db8af4ea974133788c4d1f100a28bccae0871a8a057)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8):
+  app-builder-lib@25.1.8(patch_hash=a26d877b82a676b88b972b168eb7b7be090a7dcc46691c567fc1d023c70e68f1)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8):
     dependencies:
       '@develar/schema-utils': 2.6.5
       '@electron/notarize': 2.5.0
@@ -6064,7 +6072,7 @@ snapshots:
 
   dmg-builder@25.1.8(electron-builder-squirrel-windows@25.1.8):
     dependencies:
-      app-builder-lib: 25.1.8(patch_hash=898bc5955ec5c13266a79db8af4ea974133788c4d1f100a28bccae0871a8a057)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8)
+      app-builder-lib: 25.1.8(patch_hash=a26d877b82a676b88b972b168eb7b7be090a7dcc46691c567fc1d023c70e68f1)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8)
       builder-util: 25.1.7
       builder-util-runtime: 9.2.10
       fs-extra: 10.1.0
@@ -6121,7 +6129,7 @@ snapshots:
 
   electron-builder-squirrel-windows@25.1.8(dmg-builder@25.1.8):
     dependencies:
-      app-builder-lib: 25.1.8(patch_hash=898bc5955ec5c13266a79db8af4ea974133788c4d1f100a28bccae0871a8a057)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8)
+      app-builder-lib: 25.1.8(patch_hash=a26d877b82a676b88b972b168eb7b7be090a7dcc46691c567fc1d023c70e68f1)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8)
       archiver: 5.3.2
       builder-util: 25.1.7
       fs-extra: 10.1.0
@@ -6132,7 +6140,7 @@ snapshots:
 
   electron-builder@25.1.8(electron-builder-squirrel-windows@25.1.8):
     dependencies:
-      app-builder-lib: 25.1.8(patch_hash=898bc5955ec5c13266a79db8af4ea974133788c4d1f100a28bccae0871a8a057)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8)
+      app-builder-lib: 25.1.8(patch_hash=a26d877b82a676b88b972b168eb7b7be090a7dcc46691c567fc1d023c70e68f1)(dmg-builder@25.1.8)(electron-builder-squirrel-windows@25.1.8)
       builder-util: 25.1.7
       builder-util-runtime: 9.2.10
       chalk: 4.1.2
@@ -8089,7 +8097,7 @@ snapshots:
   vitest@2.1.9(@types/node@22.19.21)(terser@5.48.0):
     dependencies:
       '@vitest/expect': 2.1.9
-      '@vitest/mocker': 2.1.9(vite@5.4.21(@types/node@24.19.5)(terser@5.48.0))
+      '@vitest/mocker': 2.1.9(vite@5.4.21(@types/node@22.19.21)(terser@5.48.0))
       '@vitest/pretty-format': 2.1.9
       '@vitest/runner': 2.1.9
       '@vitest/snapshot': 2.1.9

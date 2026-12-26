@@ -3,6 +3,12 @@
 All notable changes to PartEngine are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] — 2026-12-26
+
+### Correzioni
+- Installazione: la riga "Passo 1 di 2 - Estrazione dei file" non lampeggia più. Ora mostra solo la
+  percentuale e si aggiorna con calma.
+
 ## [1.0.2] — 2026-12-26
 
 ### Novità

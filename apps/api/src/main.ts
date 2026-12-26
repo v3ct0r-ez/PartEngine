@@ -34,7 +34,7 @@ async function bootstrap() {
     const config = new DocumentBuilder()
       .setTitle('PartEngine API')
       .setDescription('Enterprise WMS for electronic components')
-      .setVersion(process.env.APP_VERSION ?? '1.0.2')
+      .setVersion(process.env.APP_VERSION ?? '1.0.3')
       .addBearerAuth()
       .build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));
