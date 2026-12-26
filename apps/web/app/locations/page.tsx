@@ -3,6 +3,7 @@
 import { Field } from '@/components/field';
 import {
   createLocation,
+  createSlots,
   createWarehouse,
   deleteLocation,
   deleteWarehouse,
@@ -35,11 +36,12 @@ const KIND_LABEL: Record<LocationKind, string> = {
 };
 // Kinds offered for a main location (a slot is always a "box").
 const MAIN_KINDS: LocationKind[] = ['drawer', 'cabinet', 'shelf', 'container', 'zone'];
+const MAX_SLOTS = 100; // at once, as in the API
 const inp = 'rounded border border-border bg-background px-2 py-1.5 text-sm';
 
 type LocModal =
   | { mode: 'create-main' }
-  | { mode: 'create-slot'; parentId: string; parentCode: string }
+  | { mode: 'create-slot'; parent: LocationNode }
   | { mode: 'edit'; node: LocationNode; isSlot: boolean };
 type WhModal = { mode: 'create' } | { mode: 'edit'; wh: WarehouseWithLocations };
 
@@ -266,7 +268,7 @@ function LocationsPage() {
                   onToggle={() => { playSound('click'); slots.set([n.id], !slots.open.has(n.id)); }}
                   canWrite={canWrite}
                   onContents={showContents}
-                  onAddSlot={(parentId, parentCode) => setLocModal({ mode: 'create-slot', parentId, parentCode })}
+                  onAddSlot={(parent) => setLocModal({ mode: 'create-slot', parent })}
                   onEdit={(node, isSlot) => setLocModal({ mode: 'edit', node, isSlot })}
                   onDelete={async (id, code) => { if (await confirmDialog(`Eliminare l'ubicazione "${code}"?`)) delLoc.mutate(id); }}
                 />
@@ -289,8 +291,8 @@ function LocationsPage() {
           warehouseId={selectedId}
           onClose={() => setLocModal(null)}
           onSaved={() => {
-            // Show the slot just added, even in a closed location.
-            if (locModal.mode === 'create-slot') slots.set([locModal.parentId], true);
+            // Show the slots just added, even in a closed location.
+            if (locModal.mode === 'create-slot') slots.set([locModal.parent.id], true);
             refreshTree(); refreshWarehouses(); setLocModal(null);
           }}
         />
@@ -317,7 +319,7 @@ function LocationRow({
   onToggle?: () => void;
   canWrite: boolean;
   onContents: (code: string) => void;
-  onAddSlot: (parentId: string, parentCode: string) => void;
+  onAddSlot: (parent: LocationNode) => void;
   onEdit: (node: LocationNode, isSlot: boolean) => void;
   onDelete: (id: string, code: string) => void;
 }) {
@@ -355,7 +357,7 @@ function LocationRow({
         <div className="flex gap-1 text-xs">
           {/* Slots get a QR label; root locations get a text-only "A-01" label. */}
           {canWrite && !isSlot && (
-            <button onClick={() => onAddSlot(node.id, node.code)} className="rounded border border-border px-2 py-0.5 hover:bg-muted">+ Slot</button>
+            <button onClick={() => onAddSlot(node)} className="rounded border border-border px-2 py-0.5 hover:bg-muted">+ Slot</button>
           )}
           <button onClick={() => onContents(node.code)} className="rounded border border-border px-2 py-0.5 hover:bg-muted">Contenuto</button>
           <button
@@ -445,6 +447,10 @@ function WarehouseModal({
   );
 }
 
+/** The number after the highest slot, as the API assigns it. */
+const nextSlot = (parent: LocationNode) =>
+  Math.max(0, ...parent.children.map((c) => Number(c.code.match(/-(\d+)$/)?.[1] ?? 0))) + 1;
+
 function LocationModal({
   modal,
   warehouseId,
@@ -462,19 +468,28 @@ function LocationModal({
   const [code, setCode] = useState(existing && !isSlot ? existing.code : '');
   const [kind, setKind] = useState<LocationKind>(existing ? (existing.kind as LocationKind) : isSlot ? 'box' : 'drawer');
   const [slot, setSlot] = useState('');
+  const [count, setCount] = useState('1');
+  const slots = Number(count);
+  const slotsOk = Number.isInteger(slots) && slots >= 1 && slots <= MAX_SLOTS;
   const [barcode, setBarcode] = useState(existing?.barcode ?? '');
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async (): Promise<unknown> => {
       if (modal.mode === 'edit') {
         return updateLocation(modal.node.id, isSlot ? { kind, barcode: barcode || undefined } : { code, kind, barcode: barcode || undefined });
       }
       if (modal.mode === 'create-slot') {
+        const first = slot ? Number(slot) : undefined;
+        if (slots > 1) {
+          const created = await createSlots({ warehouseId, parentId: modal.parent.id, count: slots, slot: first });
+          toast(`Creati ${created.length} slot: da ${created[0].code} a ${created[created.length - 1].code}`);
+          return created;
+        }
         return createLocation({
           warehouseId,
-          parentId: modal.parentId,
+          parentId: modal.parent.id,
           kind: 'box',
-          slot: slot ? Number(slot) : undefined,
+          slot: first,
           barcode: barcode || undefined,
         });
       }
@@ -487,12 +502,15 @@ function LocationModal({
 
   const title =
     modal.mode === 'create-slot'
-      ? `Nuovo slot in ${modal.parentCode}`
+      ? `Nuovi slot in ${modal.parent.code}`
       : modal.mode === 'edit'
         ? isSlot ? 'Modifica slot' : 'Modifica ubicazione'
         : 'Nuova ubicazione principale';
 
-  const canSave = modal.mode === 'create-slot' || isSlot ? true : !!code;
+  const firstSlot = modal.mode === 'create-slot' ? Number(slot) || nextSlot(modal.parent) : 0;
+  // A barcode belongs to a single location.
+  const withBarcode = modal.mode !== 'create-slot' || slots === 1;
+  const canSave = modal.mode === 'create-slot' ? slotsOk : isSlot || !!code;
 
   return (
     <Modal title={title} onClose={onClose}>
@@ -500,11 +518,25 @@ function LocationModal({
         {modal.mode === 'create-slot' ? (
           <>
             <p className="text-xs text-muted-foreground">
-              Il codice sarà <span className="font-mono">{modal.parentCode}-{slot || 'N'}</span>. Lascia vuoto per il prossimo slot disponibile.
+              {!slotsOk ? (
+                <>Scrivi un numero di slot da 1 a {MAX_SLOTS}.</>
+              ) : slots === 1 ? (
+                <>Verrà creato lo slot <span className="font-mono">{modal.parent.code}-{firstSlot}</span>.</>
+              ) : (
+                <>
+                  Verranno creati {slots} slot: da <span className="font-mono">{modal.parent.code}-{firstSlot}</span> a{' '}
+                  <span className="font-mono">{modal.parent.code}-{firstSlot + slots - 1}</span>.
+                </>
+              )}
             </p>
-            <Field label="Numero slot (opzionale)" hint="Lo slot è il singolo scomparto in cui metti i componenti, es. una vaschetta del cassetto.">
-              <input className={`${inp} w-full`} type="number" min={1} placeholder="auto" value={slot} onChange={(e) => setSlot(e.target.value)} autoFocus />
-            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Quanti slot" hint="Per crearne più di uno in una volta, con numeri progressivi: es. 10 se prepari 10 buste.">
+                <input className={`${inp} w-full`} type="number" min={1} max={MAX_SLOTS} step={1} value={count} onChange={(e) => setCount(e.target.value)} onFocus={(e) => e.target.select()} autoFocus />
+              </Field>
+              <Field label="Dal numero (opzionale)" hint="Lo slot è il singolo scomparto in cui metti i componenti, es. una busta o una vaschetta del cassetto. Lascia vuoto per continuare dall’ultimo.">
+                <input className={`${inp} w-full`} type="number" min={1} step={1} placeholder={String(nextSlot(modal.parent))} value={slot} onChange={(e) => setSlot(e.target.value)} />
+              </Field>
+            </div>
           </>
         ) : isSlot ? (
           <p className="text-xs text-muted-foreground">
@@ -522,13 +554,13 @@ function LocationModal({
             </Field>
           </>
         )}
-        <Field label="Barcode (opzionale)" hint="Il codice a barre già presente sul contenitore, se ne ha uno. Puoi scansionarlo in Ubicazioni al posto del QR; puoi lasciarlo vuoto.">
+        {withBarcode && <Field label="Barcode (opzionale)" hint="Il codice a barre già presente sul contenitore, se ne ha uno. Puoi scansionarlo in Ubicazioni al posto del QR; puoi lasciarlo vuoto.">
           <input className={`${inp} w-full`} value={barcode ?? ''} onChange={(e) => setBarcode(e.target.value)} />
-        </Field>
+        </Field>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!canSave || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-            {save.isPending ? '…' : 'Salva'}
+            {save.isPending ? '…' : modal.mode === 'create-slot' && slotsOk && slots > 1 ? `Crea ${slots} slot` : 'Salva'}
           </button>
         </div>
       </form>

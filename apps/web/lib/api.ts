@@ -464,6 +464,10 @@ export function createLocation(body: {
 }) {
   return request<LocationNode>('/inventory/locations', { method: 'POST', body: JSON.stringify(body) });
 }
+/** Several slots with consecutive numbers in a main location: all or none. */
+export function createSlots(body: { warehouseId: string; parentId: string; count: number; slot?: number }) {
+  return request<Pick<LocationNode, 'id' | 'code'>[]>('/inventory/locations/slots', { method: 'POST', body: JSON.stringify(body) });
+}
 export function updateLocation(id: string, body: { code?: string; kind?: LocationKind; barcode?: string }) {
   return request<LocationNode>(`/inventory/locations/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }

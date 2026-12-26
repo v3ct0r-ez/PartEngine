@@ -4,6 +4,7 @@ import { Roles } from '../auth/roles.decorator';
 import { WarehouseAccessService, type Actor } from '../auth/warehouse-access.service';
 import {
   CreateLocationDto,
+  CreateSlotsDto,
   CreateMovementDto,
   CreateWarehouseDto,
   ReservationDto,
@@ -93,6 +94,13 @@ export class InventoryController {
   async createLocation(@Body() dto: CreateLocationDto, @Req() req: { user?: Actor }) {
     await this.access.assertCanWrite(req.user, dto.warehouseId);
     return this.locations.create(dto);
+  }
+
+  @Roles('WAREHOUSE_MANAGER')
+  @Post('locations/slots')
+  async createSlots(@Body() dto: CreateSlotsDto, @Req() req: { user?: Actor }) {
+    await this.access.assertCanWrite(req.user, dto.warehouseId);
+    return this.locations.createSlots(dto);
   }
 
   /** What is stored in the location with this code (or barcode), slots included. */

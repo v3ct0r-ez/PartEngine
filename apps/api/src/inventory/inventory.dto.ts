@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export const MOVEMENT_TYPES = ['INBOUND', 'OUTBOUND', 'TRANSFER', 'ADJUSTMENT'] as const;
 
@@ -40,6 +40,15 @@ export class CreateLocationDto {
   // Optional explicit slot number for a child; auto-assigned (next free) if omitted.
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) slot?: number;
   @IsOptional() @IsString() barcode?: string;
+}
+
+/** Several slots at once in a main location, with consecutive numbers. */
+export class CreateSlotsDto {
+  @IsString() warehouseId: string;
+  @IsString() parentId: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(100) count: number;
+  // First number; the next free one if omitted.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) slot?: number;
 }
 
 export class UpdateLocationDto {

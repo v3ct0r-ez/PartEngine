@@ -39,3 +39,42 @@ test('the slots of a location open and close, and stay as left', async ({ page }
   await expect(shown('A-01-20')).toBeHidden();
   await expect(shown('B-01-1')).toBeHidden();
 });
+
+test('several slots are created at once, numbered from the last one', async ({ page }) => {
+  // The real API: a location of its own, so that the test can run again.
+  const letters = Array.from({ length: 6 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
+  const code = `${letters}-01`;
+  await page.goto('/locations');
+  await page.getByRole('button', { name: '+ Ubicazione principale' }).click();
+  await page.getByLabel('Codice (formato A-01)').fill(code);
+  await page.getByRole('button', { name: 'Salva' }).click();
+  const row = page.getByRole('listitem').filter({ has: page.getByText(code, { exact: true }) });
+  const count = page.getByLabel('Quanti slot');
+  const shown = (n: number) => page.getByText(`${code}-${n}`, { exact: true });
+
+  await row.getByRole('button', { name: '+ Slot' }).click();
+  await expect(page.getByLabel('Barcode (opzionale)')).toBeVisible();
+  await count.fill('101');
+  await expect(page.getByRole('button', { name: 'Salva' })).toBeDisabled();
+  await count.fill('10');
+  await expect(page.getByText(`Verranno creati 10 slot: da ${code}-1 a ${code}-10.`)).toBeVisible();
+  await expect(page.getByLabel('Barcode (opzionale)')).toHaveCount(0); // one per slot
+  await page.getByRole('button', { name: 'Crea 10 slot' }).click();
+  await expect(page.getByText(`Creati 10 slot: da ${code}-1 a ${code}-10`)).toBeVisible();
+  await expect(shown(10)).toBeVisible();
+  await expect(row.getByText('10 slot')).toBeVisible();
+
+  // One more, still the default.
+  await row.getByRole('button', { name: '+ Slot' }).click();
+  await expect(page.getByText(`Verrà creato lo slot ${code}-11.`)).toBeVisible();
+  await page.getByRole('button', { name: 'Salva' }).click();
+  await expect(shown(11)).toBeVisible();
+
+  // Numbers already taken: nothing is created, and it says why.
+  await row.getByRole('button', { name: '+ Slot' }).click();
+  await count.fill('3');
+  await page.getByLabel('Dal numero (opzionale)').fill('11');
+  await page.getByRole('button', { name: 'Crea 3 slot' }).click();
+  await expect(page.getByText(`Nessuno slot creato: ${code}-11 esiste già`)).toBeVisible();
+  await expect(shown(12)).toHaveCount(0);
+});

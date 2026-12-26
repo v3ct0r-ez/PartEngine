@@ -48,6 +48,26 @@ describeDb('contents of a scanned location', () => {
     expect(await locations.contents('  ')).toEqual([]);
   });
 
+  it('creates several slots with consecutive numbers, all or none', async () => {
+    const wh = await ctx.prisma.warehouse.findFirstOrThrow();
+    const code = `${letters()}-03`;
+    const main = await locations.create({ warehouseId: wh.id, kind: 'drawer', code } as never);
+    const add = (count: number, slot?: number) => locations.createSlots({ warehouseId: wh.id, parentId: main.id, count, slot });
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `${code}-${from + i}`);
+
+    const first = await add(10);
+    expect(first.map((l) => l.code)).toEqual(range(1, 10));
+    expect(first.every((l) => l.kind === 'box' && l.parentId === main.id)).toBe(true);
+    expect((await add(2, 14)).map((l) => l.code)).toEqual(range(14, 15));
+    // 11–13 are free, 14 and 15 are not.
+    await expect(add(5, 11)).rejects.toThrow(`${code}-14, ${code}-15 esistono già`);
+    expect(await ctx.prisma.location.count({ where: { parentId: main.id } })).toBe(12);
+    expect((await add(3)).map((l) => l.code)).toEqual(range(16, 18));
+
+    await expect(locations.createSlots({ warehouseId: wh.id, parentId: first[0].id, count: 2 })).rejects.toThrow('ubicazione principale');
+    await expect(locations.createSlots({ warehouseId: 'other', parentId: main.id, count: 2 })).rejects.toThrow('stesso magazzino');
+  });
+
   it('returns the location of every warehouse that uses the code', async () => {
     const code = `${letters()}-02`;
     const first = await ctx.prisma.warehouse.findFirstOrThrow();

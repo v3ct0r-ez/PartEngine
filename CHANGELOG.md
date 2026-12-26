@@ -6,6 +6,8 @@ All notable changes to PartEngine are documented here. Versions follow
 ## [1.0.5] — 2026-12-26
 
 ### Novità
+- **Più slot in una volta**: con "+ Slot" scegli quanti crearne, per esempio 10 per 10 buste. I numeri
+  sono progressivi e continuano dall'ultimo slot, oppure partono da quello che indichi.
 - **Etichette dei componenti più leggibili**: le righe vanno a capo nei punti giusti ("D-" o "0603" non
   restano più da soli) e, se il testo è lungo, il QR gli cede un po' di larghezza: il testo dei LED è
   più grande.

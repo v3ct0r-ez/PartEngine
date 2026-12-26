@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CreateLocationDto, UpdateLocationDto } from './inventory.dto';
+import type { CreateLocationDto, CreateSlotsDto, UpdateLocationDto } from './inventory.dto';
 
 export interface LocationNode {
   id: string;
@@ -40,15 +40,9 @@ export class LocationsService {
 
   async create(dto: CreateLocationDto) {
     if (dto.parentId) {
-      // Slot: must hang off a *main* location in the same warehouse; the code is
-      // derived as `${parentCode}-${slot}` so the last number is the slot index.
-      const parent = await this.prisma.location.findUnique({ where: { id: dto.parentId } });
-      if (!parent || parent.warehouseId !== dto.warehouseId) {
-        throw new BadRequestException("L'ubicazione padre deve appartenere allo stesso magazzino");
-      }
-      if (parent.parentId) {
-        throw new BadRequestException('Gli slot si creano solo dentro un’ubicazione principale (es. A-01)');
-      }
+      // The code of a slot is derived as `${parentCode}-${slot}`, so the last
+      // number is the slot index.
+      const parent = await this.slotParent(dto.parentId, dto.warehouseId);
       const slot = dto.slot ?? (await this.nextSlot(parent.id));
       return this.prisma.location.create({
         data: {
@@ -66,6 +60,38 @@ export class LocationsService {
     return this.prisma.location.create({
       data: { warehouseId: dto.warehouseId, kind: dto.kind, code, barcode: dto.barcode },
     });
+  }
+
+  /** Several slots with consecutive numbers: all of them are created, or none. */
+  async createSlots(dto: CreateSlotsDto) {
+    const parent = await this.slotParent(dto.parentId, dto.warehouseId);
+    const first = dto.slot ?? (await this.nextSlot(parent.id));
+    const codes = Array.from({ length: dto.count }, (_, i) => `${parent.code}-${first + i}`);
+    const taken = await this.prisma.location.findMany({
+      where: { warehouseId: parent.warehouseId, code: { in: codes } },
+      select: { code: true },
+    });
+    if (taken.length > 0) {
+      const used = new Set(taken.map((l) => l.code));
+      const list = codes.filter((c) => used.has(c)).join(', ');
+      throw new ConflictException(`Nessuno slot creato: ${list} ${taken.length === 1 ? 'esiste' : 'esistono'} già`);
+    }
+    const created = await this.prisma.location.createManyAndReturn({
+      data: codes.map((code) => ({ warehouseId: parent.warehouseId, parentId: parent.id, kind: 'box', code })),
+    });
+    return created.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code));
+  }
+
+  /** Slots hang off a *main* location of the same warehouse. */
+  private async slotParent(parentId: string, warehouseId: string) {
+    const parent = await this.prisma.location.findUnique({ where: { id: parentId } });
+    if (!parent || parent.warehouseId !== warehouseId) {
+      throw new BadRequestException("L'ubicazione padre deve appartenere allo stesso magazzino");
+    }
+    if (parent.parentId) {
+      throw new BadRequestException('Gli slot si creano solo dentro un’ubicazione principale (es. A-01)');
+    }
+    return parent;
   }
 
   private normalizeMainCode(raw?: string): string {
