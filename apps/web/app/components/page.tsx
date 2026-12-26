@@ -14,7 +14,7 @@ import { usePrefs } from '@/lib/preferences';
 import { playSound } from '@/lib/sound';
 import { useUiStore } from '@/lib/store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/components/ui-dialogs';
 
@@ -38,6 +38,13 @@ function ComponentsPage() {
     }, 400);
     return () => clearTimeout(t);
   }, [text, setQuery]);
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  function clearSearch() {
+    setText('');
+    setQuery(''); // at once, without the typing delay
+    searchRef.current?.focus();
+  }
 
   const prefs = usePrefs();
 
@@ -240,13 +247,32 @@ function ComponentsPage() {
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">Componenti</h1>
         <div className="flex items-center gap-2">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void onSearchEnter(text); }}
-            placeholder='Ricerca — es. "resistenza 10k 1% 0603"' aria-label="Ricerca"
-            className="w-80 rounded-md border border-border bg-background px-3 py-2 text-sm"
-          />
+          <div className="relative">
+            <input
+              ref={searchRef}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void onSearchEnter(text);
+                else if (e.key === 'Escape' && text) clearSearch();
+              }}
+              placeholder='Ricerca — es. "resistenza 10k 1% 0603"' aria-label="Ricerca"
+              className="w-80 rounded-md border border-border bg-background py-2 pl-3 pr-9 text-sm"
+            />
+            {text && (
+              <button
+                type="button"
+                onClick={clearSearch}
+                aria-label="Cancella ricerca"
+                title="Cancella (Esc)"
+                className="absolute inset-y-0 right-1 my-auto flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="m4 4 8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            )}
+          </div>
           <input
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
