@@ -2,6 +2,7 @@
 
 import { getPreferences, updatePreferences, type Preferences } from '@/lib/api';
 import { DEFAULT_LABEL_PREFS, type LabelPrefs } from '@/lib/label';
+import { SOUND_STYLES, type SoundStyle } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export type ComponentTab = 'warehouse' | 'params' | 'eco';
@@ -37,6 +38,9 @@ export interface AppPrefs {
   soundEnabled: boolean;
   /** UI sound volume, 0..1. */
   soundVolume: number;
+  soundStyle: SoundStyle;
+  /** The small click when moving between pages and tabs. */
+  soundClicks: boolean;
 }
 
 export const DEFAULT_PREFS: AppPrefs = {
@@ -46,6 +50,8 @@ export const DEFAULT_PREFS: AppPrefs = {
   label: DEFAULT_LABEL_PREFS,
   soundEnabled: true,
   soundVolume: 0.5,
+  soundStyle: 'soft',
+  soundClicks: true,
 };
 
 /** Coerce a loosely-typed blob into valid LabelPrefs (with defaults). */
@@ -100,6 +106,8 @@ export function parsePrefs(ui: Record<string, unknown> | undefined): AppPrefs {
     label: parseLabelPrefs(u.label),
     soundEnabled: typeof u.soundEnabled === 'boolean' ? u.soundEnabled : DEFAULT_PREFS.soundEnabled,
     soundVolume: Number.isFinite(vol) ? Math.min(Math.max(vol, 0), 1) : DEFAULT_PREFS.soundVolume,
+    soundStyle: SOUND_STYLES.find((s) => s.key === u.soundStyle)?.key ?? DEFAULT_PREFS.soundStyle,
+    soundClicks: typeof u.soundClicks === 'boolean' ? u.soundClicks : DEFAULT_PREFS.soundClicks,
   };
 }
 

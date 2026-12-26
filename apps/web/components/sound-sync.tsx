@@ -6,10 +6,10 @@ import { useEffect } from 'react';
 
 /** Keeps the UI sound engine in sync with the user's saved preferences. */
 export function SoundSync() {
-  const { soundEnabled, soundVolume } = usePrefs();
+  const { soundEnabled, soundVolume, soundStyle, soundClicks } = usePrefs();
   useEffect(() => {
-    configureSound({ enabled: soundEnabled, volume: soundVolume });
-  }, [soundEnabled, soundVolume]);
+    configureSound({ enabled: soundEnabled, volume: soundVolume, style: soundStyle, clicks: soundClicks });
+  }, [soundEnabled, soundVolume, soundStyle, soundClicks]);
 
   // Warm up the audio context on the first user gesture (capture phase, so it
   // runs before any handler that plays a sound) → the first tone is full volume.

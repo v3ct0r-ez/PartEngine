@@ -88,6 +88,7 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
   const toValid = !needs.includes('to') || toOptionsForUi.some((o) => o.id === toLoc);
 
   const move = useMutation({
+    meta: { inlineError: true },
     mutationFn: () =>
       createMovement({
         type,
@@ -98,8 +99,7 @@ export function WarehouseOperations({ componentId }: { componentId: string }) {
         reason: reason || undefined,
         reference: reference || undefined,
       }),
-    onSuccess: () => { playSound('success'); setQty(''); setReason(''); setReference(''); refresh(); },
-    onError: () => playSound('error'),
+    onSuccess: () => { playSound(type === 'INBOUND' ? 'in' : type === 'OUTBOUND' ? 'out' : 'success'); setQty(''); setReason(''); setReference(''); refresh(); },
   });
 
   const [allocLoc, setAllocLoc] = useState('');

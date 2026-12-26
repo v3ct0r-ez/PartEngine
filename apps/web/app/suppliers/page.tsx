@@ -11,6 +11,7 @@ import {
   type Supplier,
 } from '@/lib/api';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
+import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -39,7 +40,7 @@ export default function SuppliersPage() {
   });
   const del = useMutation({
     mutationFn: (id: string) => deleteSupplier(id),
-    onSuccess: refresh,
+    onSuccess: () => { playSound('remove'); refresh(); },
     onError: (e) => toast((e as Error).message, 'error'),
   });
 

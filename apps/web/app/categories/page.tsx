@@ -19,6 +19,7 @@ import { InfoDot } from '@/components/info-dot';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
 import { FIELD_TYPE_LABEL } from '@/lib/ui';
 import { categoryCodePrefix, toIdentifier } from '@partengine/core';
+import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
@@ -74,7 +75,7 @@ export default function CategoriesPage() {
       }),
     onSuccess: () => { setOwnSlug(null); setName(''); setCodePrefix(''); refresh(); },
   });
-  const delCat = useMutation({ mutationFn: deleteCategory, onSuccess: () => { setSelectedId(null); refresh(); } });
+  const delCat = useMutation({ mutationFn: deleteCategory, onSuccess: () => { playSound('remove'); setSelectedId(null); refresh(); } });
 
   return (
     <div className="space-y-5">
@@ -221,7 +222,7 @@ function CategoryFields({ category, categories, onChange }: { category: Category
     }),
     onSuccess: () => { setOwnKey(null); setLabel(''); setUnit(''); setOptions(''); setRequired(false); onChange(); },
   });
-  const del = useMutation({ mutationFn: deleteCategoryField, onSuccess: onChange });
+  const del = useMutation({ mutationFn: deleteCategoryField, onSuccess: () => { playSound('remove'); onChange(); } });
 
   // Drag-and-drop ordering of the category's parameters (persisted as sortOrder).
   // `items` mirrors the saved order and is updated optimistically on drop.

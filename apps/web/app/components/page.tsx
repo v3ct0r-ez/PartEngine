@@ -99,8 +99,10 @@ function ComponentsPage() {
     if (!c) return;
     const res = await searchComponents({ q: c, limit: 5 });
     const hit = res.items.find((x) => x.internalCode.toLowerCase() === c.toLowerCase()) ?? res.items[0];
-    if (hit) openComponent(hit);
-    else playSound('error'); // nothing matched the scanned code
+    if (hit) {
+      playSound('scan');
+      openComponent(hit);
+    } else playSound('error'); // nothing matched the scanned code
   }
 
   // Enter in the search box: open the component when the query is an exact

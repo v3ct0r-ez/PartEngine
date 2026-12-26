@@ -14,6 +14,7 @@ import {
   submitPurchaseOrder,
   type ComponentRow,
 } from '@/lib/api';
+import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -119,7 +120,7 @@ function OrderDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
     mutationFn: () => receivePurchaseOrder(id, locId, po.data!.lines
       .map((l) => ({ lineId: l.id, quantity: Number(recv[l.id] || 0) }))
       .filter((x) => x.quantity > 0)),
-    onSuccess: () => { setRecv({}); refresh(); refreshStock(); toast('Ricezione registrata'); },
+    onSuccess: () => { playSound('in'); setRecv({}); refresh(); refreshStock(); toast('Ricezione registrata'); },
   });
   const cancel = useMutation({
     mutationFn: () => cancelPurchaseOrder(id),

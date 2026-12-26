@@ -17,6 +17,7 @@ import {
   type StockCountStatus,
 } from '@/lib/api-counts';
 import { fmtDateTime, ui } from '@/lib/ui';
+import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -325,6 +326,7 @@ function CountDetail({ id, canCount, canApply }: { id: string; canCount: boolean
       setOnlyUncounted(false);
       setOnlyDiff(false);
     }
+    playSound('scan');
     setScan('');
     focusLine(target.id);
   };

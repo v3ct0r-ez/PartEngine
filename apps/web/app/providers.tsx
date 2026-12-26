@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from '@/components/ui-dialogs';
+import { playSound } from '@/lib/sound';
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         // (onError) or shows it inline (meta.inlineError), show a toast.
         mutationCache: new MutationCache({
           onError: (error, _vars, _ctx, mutation) => {
+            playSound('error');
             if (mutation.options.onError || mutation.meta?.inlineError) return;
             toast((error as Error)?.message || 'Operazione non riuscita', 'error');
           },

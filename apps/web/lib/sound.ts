@@ -2,106 +2,208 @@
 
 /**
  * Tiny UI sound engine built on the Web Audio API — no audio files, works
- * offline in the Electron shell. Sounds are short synthesized tones so the
- * bundle stays asset-free. Controlled by the user's preferences (see
- * `configureSound`, wired from AppPrefs). Every sound is a no-op when disabled,
- * when the volume is 0, or before the first user gesture (autoplay policy).
+ * offline in the Electron shell. Every sound is a short phrase (PHRASES) played
+ * by the instrument of the chosen style (STYLES). Controlled by the user's
+ * preferences (see `configureSound`, wired from SoundSync). A sound is a no-op
+ * when disabled, at volume 0, or before the first user gesture (autoplay policy).
  */
 
-let ctx: AudioContext | null = null;
-let enabled = true;
-let volume = 0.5;
+export const SOUND_STYLES = [
+  { key: 'soft', label: 'Morbido' },
+  { key: 'crystal', label: 'Cristallo' },
+  { key: 'classic', label: 'Classico' },
+] as const;
+export type SoundStyle = (typeof SOUND_STYLES)[number]['key'];
+
+/** Every UI sound, in the order shown in the preferences. */
+export const SOUND_TYPES = [
+  { key: 'success', label: 'Conferma' },
+  { key: 'error', label: 'Errore' },
+  { key: 'in', label: 'Carico' },
+  { key: 'out', label: 'Scarico' },
+  { key: 'scan', label: 'Codice letto' },
+  { key: 'remove', label: 'Eliminazione' },
+  { key: 'notify', label: 'Notifica' },
+  { key: 'open', label: 'Apertura scheda' },
+  { key: 'click', label: 'Clic nei menu' },
+] as const;
+export type SoundType = (typeof SOUND_TYPES)[number]['key'];
+
+export interface SoundConfig {
+  enabled: boolean;
+  /** 0..1 */
+  volume: number;
+  style: SoundStyle;
+  /** Play the small click when moving between pages and tabs. */
+  clicks: boolean;
+}
+
+/** f: Hz; to: glide target; at/dur: seconds. */
+type Note = { f: number; to?: number; at?: number; dur: number; gain?: number; wave?: OscillatorType };
+
+/** Rising = something comes in, falling = something goes out. */
+const PHRASES: Record<SoundType, Note[]> = {
+  success: [{ f: 784, dur: 0.22 }, { f: 1047, at: 0.085, dur: 0.38 }],
+  error: [{ f: 349, dur: 0.2 }, { f: 262, at: 0.14, dur: 0.34 }],
+  in: [{ f: 523, dur: 0.18 }, { f: 659, at: 0.07, dur: 0.2 }, { f: 784, at: 0.14, dur: 0.36 }],
+  out: [{ f: 784, dur: 0.18 }, { f: 659, at: 0.07, dur: 0.2 }, { f: 523, at: 0.14, dur: 0.36 }],
+  scan: [{ f: 1319, dur: 0.14, gain: 0.8 }],
+  remove: [{ f: 494, to: 262, dur: 0.26, gain: 1.1 }],
+  notify: [{ f: 880, dur: 0.4 }, { f: 1319, at: 0.13, dur: 0.6, gain: 0.8 }],
+  open: [{ f: 587, dur: 0.14, gain: 0.6 }, { f: 880, at: 0.05, dur: 0.2, gain: 0.6 }],
+  click: [{ f: 1175, dur: 0.05, gain: 0.35 }],
+};
+
+const CLASSIC_SUCCESS: Note[] = [{ f: 660, dur: 0.12 }, { f: 880, at: 0.09, dur: 0.15 }];
+const CLASSIC_OPEN: Note[] = [{ f: 520, dur: 0.1, wave: 'triangle' }, { f: 784, at: 0.06, dur: 0.12, wave: 'triangle' }];
+/** The plain tones used up to 1.0.1. */
+const CLASSIC: Record<SoundType, Note[]> = {
+  success: CLASSIC_SUCCESS,
+  in: CLASSIC_SUCCESS,
+  out: CLASSIC_SUCCESS,
+  remove: CLASSIC_SUCCESS,
+  error: [{ f: 311, dur: 0.16, wave: 'square', gain: 0.64 }, { f: 233, at: 0.12, dur: 0.2, wave: 'square', gain: 0.64 }],
+  scan: CLASSIC_OPEN,
+  open: CLASSIC_OPEN,
+  notify: [{ f: 784, dur: 0.14 }, { f: 1047, at: 0.11, dur: 0.18 }],
+  click: [{ f: 880, dur: 0.05, gain: 0.44 }],
+};
+
+/** partials: [frequency ratio, level, decay time ratio]. */
+type Instrument = {
+  phrases: Record<SoundType, Note[]>;
+  partials: [number, number, number][];
+  gain: number;
+  attack: number;
+  pitch?: number;
+  /** Low-pass cutoff (Hz) and room amount: they turn a beep into an "object". */
+  cutoff?: number;
+  room?: number;
+};
+const STYLES: Record<SoundStyle, Instrument> = {
+  // Wooden bar (marimba): strong fundamental, a quick 4th partial as the "knock".
+  soft: { phrases: PHRASES, partials: [[1, 1, 1], [2, 0.12, 0.6], [4, 0.22, 0.22]], gain: 0.4, attack: 0.004, cutoff: 3800, room: 0.14 },
+  // Small bell: inharmonic partials, an octave-ish higher, more room.
+  crystal: { phrases: PHRASES, partials: [[1, 1, 1], [2.01, 0.3, 0.7], [3.03, 0.16, 0.45], [5.4, 0.07, 0.2]], gain: 0.32, attack: 0.003, pitch: 1.5, cutoff: 9000, room: 0.24 },
+  classic: { phrases: CLASSIC, partials: [[1, 1, 1]], gain: 0.5, attack: 0.012 },
+};
+
+/** Room response shared by all sounds: 0.35 s of decaying noise. */
+const rooms = new WeakMap<BaseAudioContext, AudioBuffer>();
+function roomOf(context: BaseAudioContext): AudioBuffer {
+  let buffer = rooms.get(context);
+  if (!buffer) {
+    const length = Math.floor(context.sampleRate * 0.35);
+    buffer = context.createBuffer(2, length, context.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4;
+    }
+    rooms.set(context, buffer);
+  }
+  return buffer;
+}
+
+/** Schedule a sound on any audio context; returns how long it lasts (seconds). */
+export function renderSound(context: BaseAudioContext, type: SoundType, style: SoundStyle, volume: number, when: number): number {
+  const tool = STYLES[style];
+  // Loudness is perceived logarithmically: this makes the lower half usable.
+  const level = 1.4 * volume ** 1.5 * tool.gain;
+
+  const input: AudioNode = context.createGain();
+  let out = input;
+  if (tool.cutoff) {
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = tool.cutoff;
+    out = input.connect(filter);
+  }
+  out.connect(context.destination);
+  if (tool.room) {
+    const room = context.createConvolver();
+    room.buffer = roomOf(context);
+    const wet = context.createGain();
+    wet.gain.value = tool.room;
+    out.connect(room).connect(wet).connect(context.destination);
+  }
+
+  let end = 0;
+  for (const note of tool.phrases[type]) {
+    const start = when + (note.at ?? 0);
+    for (const [ratio, amount, decay] of tool.partials) {
+      const osc = context.createOscillator();
+      const g = context.createGain();
+      const f = note.f * ratio * (tool.pitch ?? 1);
+      const dur = Math.max(note.dur * decay, tool.attack * 2);
+      osc.type = note.wave ?? 'sine';
+      osc.frequency.setValueAtTime(f, start);
+      if (note.to) osc.frequency.exponentialRampToValueAtTime((f * note.to) / note.f, start + dur);
+      // Fast attack, exponential decay — a soft, click-free envelope.
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(Math.max(level * (note.gain ?? 1) * amount, 0.0002), start + tool.attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g).connect(input);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+      end = Math.max(end, start + dur - when);
+    }
+  }
+  return end + (tool.room ? 0.35 : 0);
+}
+
+let config: SoundConfig = { enabled: true, volume: 0.5, style: 'soft', clicks: true };
 
 /** Sync the engine with the user's saved preferences. */
-export function configureSound(cfg: { enabled: boolean; volume: number }) {
-  enabled = cfg.enabled;
-  volume = Math.min(Math.max(cfg.volume, 0), 1);
+export function configureSound(patch: Partial<SoundConfig>) {
+  config = { ...config, ...patch };
+  config.volume = Math.min(Math.max(config.volume, 0), 1);
 }
 
-function audioCtx(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    if (!ctx) ctx = new Ctor();
-    if (ctx.state === 'suspended') void ctx.resume();
-    return ctx;
-  } catch {
-    return null;
-  }
-}
-
+let ctx: AudioContext | null = null;
 let unlocked = false;
+
 /**
- * Resume + warm up the audio graph on the first user gesture. A freshly created
- * AudioContext starts suspended and takes a moment to spin up, so the very first
- * tone would otherwise come out quieter than the rest. Playing a silent blip
- * here gets the context fully running before any real sound.
+ * Create and warm up the audio graph on the first user gesture. A new
+ * AudioContext takes a moment to spin up, so the very first tone would otherwise
+ * come out quieter than the rest: a silent blip gets it running beforehand.
  */
 export function unlockAudio() {
   if (unlocked) return;
-  const context = audioCtx();
-  if (!context) return;
-  unlocked = true;
   try {
-    const osc = context.createOscillator();
-    const g = context.createGain();
+    ctx = new AudioContext();
+    void ctx.resume();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
     g.gain.value = 0.00005; // effectively silent
-    osc.connect(g).connect(context.destination);
+    osc.connect(g).connect(ctx.destination);
     osc.start();
-    osc.stop(context.currentTime + 0.03);
+    osc.stop(ctx.currentTime + 0.03);
+    roomOf(ctx);
+    unlocked = true;
   } catch {
-    /* best-effort warm-up */
+    /* no audio available: every sound stays a no-op */
   }
 }
 
-type Tone = { f: number; at: number; dur: number; type?: OscillatorType; gain?: number };
+/** Generic feedback: redundant when a more specific sound has just played. */
+const GENERIC = new Set<SoundType>(['success', 'open', 'click']);
+let last: { type: SoundType; at: number } | null = null;
 
-function playTones(seq: Tone[]) {
-  const context = audioCtx();
-  if (!context) return;
-  // Small lead so the envelope's attack isn't clipped right at context start.
-  const now = context.currentTime + 0.02;
-  for (const s of seq) {
-    const osc = context.createOscillator();
-    const g = context.createGain();
-    osc.type = s.type ?? 'sine';
-    osc.frequency.value = s.f;
-    const start = now + s.at;
-    const peak = Math.max(volume * (s.gain ?? 0.5), 0.0002);
-    // Fast attack, exponential decay — a soft, click-free envelope.
-    g.gain.setValueAtTime(0.0001, start);
-    g.gain.exponentialRampToValueAtTime(peak, start + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + s.dur);
-    osc.connect(g).connect(context.destination);
-    osc.start(start);
-    osc.stop(start + s.dur + 0.02);
-  }
-}
-
-export type SoundType = 'success' | 'error' | 'open' | 'click' | 'notify';
-
-/** Play a named UI sound (respects the enabled/volume preferences). */
+/** Play a named UI sound (respects the user's preferences). */
 export function playSound(type: SoundType) {
-  if (!enabled || volume <= 0) return;
-  switch (type) {
-    case 'success':
-      playTones([{ f: 660, at: 0, dur: 0.12 }, { f: 880, at: 0.09, dur: 0.15 }]);
-      break;
-    case 'error':
-      playTones([
-        { f: 311, at: 0, dur: 0.16, type: 'square', gain: 0.32 },
-        { f: 233, at: 0.12, dur: 0.2, type: 'square', gain: 0.32 },
-      ]);
-      break;
-    case 'open':
-      playTones([{ f: 520, at: 0, dur: 0.1, type: 'triangle' }, { f: 784, at: 0.06, dur: 0.12, type: 'triangle' }]);
-      break;
-    case 'click':
-      playTones([{ f: 880, at: 0, dur: 0.05, gain: 0.22 }]);
-      break;
-    case 'notify':
-      playTones([{ f: 784, at: 0, dur: 0.14 }, { f: 1047, at: 0.11, dur: 0.18 }]);
-      break;
-  }
+  if (!config.enabled || config.volume <= 0 || (type === 'click' && !config.clicks)) return;
+  // One action often reports twice (its own sound + the toast): play it once.
+  const now = Date.now();
+  if (last && now - last.at < 250 && (last.type === type || GENERIC.has(type))) return;
+  last = { type, at: now };
+  previewSound(type);
+}
+
+/** Play a sound with the current style and volume, whatever else is playing. */
+export function previewSound(type: SoundType) {
+  // Not unlocked: the sound would be queued and burst out at the first click.
+  if (!ctx || !unlocked) return;
+  if (ctx.state === 'suspended') void ctx.resume();
+  // Small lead so the attack isn't clipped right at context start.
+  renderSound(ctx, type, config.style, config.volume, ctx.currentTime + 0.02);
 }

@@ -14,10 +14,14 @@ All notable changes to PartEngine are documented here. Versions follow
   e Utenti; si leggono anche con la tastiera e sugli schermi touch.
 - **Categorie**: esempio guidato, slug e chiave dei parametri proposti in automatico, avviso se
   l'unità di misura ha un prefisso (mA invece di A).
+- **Suoni** più naturali, con tre stili (Morbido, Cristallo, Classico) da ascoltare in Preferenze.
+  Carico, scarico, codice letto ed eliminazione ora si distinguono; il clic nei menu si può togliere.
 
 ### Correzioni
 - Se il download di un aggiornamento fallisce, l'app lo segnala e permette di riprovare: prima
   l'avviso spariva senza spiegazioni.
+- Il suono di conferma non parte più due volte insieme e quello di errore non manca più in alcune
+  schermate.
 
 ### Sicurezza
 - Servizio API aggiornato a NestJS 11 ed Express 5: chiude l'ultima vulnerabilità nota.

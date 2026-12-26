@@ -23,6 +23,7 @@ import {
 import { Modal } from '@/components/modal';
 import { confirmDialog, promptDialog, toast } from '@/components/ui-dialogs';
 import { InfoDot } from '@/components/info-dot';
+import { playSound } from '@/lib/sound';
 import { lookupAcronym } from '@/lib/glossary';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -263,6 +264,7 @@ export function ComponentEditor({
       else await createComponent(buildBody());
       onSaved();
     } catch (e) {
+      playSound('error');
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -274,8 +276,10 @@ export function ComponentEditor({
     setBusy(true);
     try {
       await deleteComponent(component!.id);
+      playSound('remove');
       (onDeleted ?? onSaved)();
     } catch (e) {
+      playSound('error');
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -433,7 +437,7 @@ function AttachmentsPanel({
   });
   const del = useMutation({
     mutationFn: deleteAttachment,
-    onSuccess: refresh,
+    onSuccess: () => { playSound('remove'); refresh(); },
     onError: (e) => toast(`Eliminazione non riuscita: ${(e as Error).message}`, 'error'),
   });
 

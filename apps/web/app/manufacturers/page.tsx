@@ -10,6 +10,7 @@ import {
   type Manufacturer,
 } from '@/lib/api';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
+import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -35,7 +36,7 @@ export default function ManufacturersPage() {
   });
   const del = useMutation({
     mutationFn: (id: string) => deleteManufacturer(id),
-    onSuccess: refresh,
+    onSuccess: () => { playSound('remove'); refresh(); },
     onError: (e) => toast((e as Error).message, 'error'),
   });
 

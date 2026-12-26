@@ -19,6 +19,7 @@ import { confirmDialog, toast } from '@/components/ui-dialogs';
 import { LabelPreviewModal } from '@/components/label-preview';
 import { Modal as SharedModal } from '@/components/modal';
 import { QrIcon } from '@/components/label-button';
+import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
@@ -67,12 +68,12 @@ export default function LocationsPage() {
 
   const delWh = useMutation({
     mutationFn: (id: string) => deleteWarehouse(id),
-    onSuccess: () => { setSelectedId(null); refreshWarehouses(); },
+    onSuccess: () => { playSound('remove'); setSelectedId(null); refreshWarehouses(); },
     onError: (e) => toast((e as Error).message, 'error'),
   });
   const delLoc = useMutation({
     mutationFn: (id: string) => deleteLocation(id),
-    onSuccess: () => { refreshTree(); refreshWarehouses(); },
+    onSuccess: () => { playSound('remove'); refreshTree(); refreshWarehouses(); },
     onError: (e) => toast((e as Error).message, 'error'),
   });
 

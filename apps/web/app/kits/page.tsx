@@ -283,7 +283,6 @@ function NewKitModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
       toast(`Kit ${code.trim()} creato`);
       onCreated(k.id);
     },
-    onError: () => playSound('error'),
   });
   const valid = code.trim() && name.trim() && lines.length > 0 && input !== null;
 
@@ -345,7 +344,6 @@ function FromBomModal({ bomId, onClose, onCreated }: { bomId: string; onClose: (
       );
       onCreated(r.kit.id);
     },
-    onError: () => playSound('error'),
   });
   const unmatched = bom.data?.lines.filter((l) => !l.component).length ?? 0;
 
@@ -407,14 +405,13 @@ function KitDetailView({
   const remove = useMutation({
     mutationFn: () => deleteKit(id),
     onSuccess: () => {
-      playSound('success');
+      playSound('remove');
       toast('Kit eliminato');
       qc.invalidateQueries({ queryKey: ['kits'] });
       qc.removeQueries({ queryKey: ['kit', id] });
       onDeleted();
     },
     onError: (e) => {
-      playSound('error');
       toast((e as Error).message, 'error');
     },
   });
@@ -536,12 +533,11 @@ function BuildForm({ kit }: { kit: KitDetail }) {
     meta: { inlineError: true },
     mutationFn: () => buildKit(kit.id, { locationId: loc!.locationId, quantity: n }),
     onSuccess: (r) => {
-      playSound('success');
+      playSound('out'); // the parts leave the warehouse
       toast(`Assemblati ${r.built} kit ${kit.code} da ${loc?.locationCode}`);
       setQty('1');
       refreshAfterBuild(qc);
     },
-    onError: () => playSound('error'),
   });
 
   async function submit() {
@@ -626,7 +622,6 @@ function EditKitModal({ kit, onClose }: { kit: KitDetail; onClose: () => void })
       qc.invalidateQueries({ queryKey: ['kit', kit.id] });
       onClose();
     },
-    onError: () => playSound('error'),
   });
   const valid = name.trim() && lines.length > 0 && input !== null;
 

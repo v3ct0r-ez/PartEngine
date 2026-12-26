@@ -14,6 +14,7 @@ import {
   type ComponentRow,
 } from '@/lib/api';
 import { confirmDialog, promptDialog, toast } from '@/components/ui-dialogs';
+import { playSound } from '@/lib/sound';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -120,7 +121,7 @@ function BomDetailView({ id, onChanged }: { id: string; onChanged: () => void })
   }
   const delLine = useMutation({
     mutationFn: (lineId: string) => deleteBomLine(id, lineId),
-    onSuccess: refresh,
+    onSuccess: () => { playSound('remove'); refresh(); },
     onError: (e) => toast((e as Error).message, 'error'),
   });
 
