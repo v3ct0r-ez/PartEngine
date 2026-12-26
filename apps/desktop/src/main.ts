@@ -176,7 +176,7 @@ async function applyPendingImport(): Promise<Electron.MessageBoxOptions | null> 
       title: 'Importa magazzino',
       message: 'Magazzino importato',
       detail:
-        `Importati ${describeWarehouse(result)}.\n\nAccedi con email e password degli utenti contenuti nel file.` +
+        `Contenuto importato: ${describeWarehouse(result)}.\n\nAccedi con email e password degli utenti contenuti nel file.` +
         (result.safetyFile ? `\n\nIl magazzino di prima è salvato in:\n${result.safetyFile}` : ''),
     };
   } catch (err) {
