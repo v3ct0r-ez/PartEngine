@@ -1,5 +1,7 @@
-// Single source of truth for the version shown in the web UI. The desktop build
-// reports its real (tag-derived) version through `window.partengine.version`;
-// this constant is the fallback used in the browser / dev. Keep it in sync with
-// the workspace package.json versions.
-export const APP_VERSION = '0.0.1';
+import pkg from '../package.json';
+
+/**
+ * Version shown when nothing better is available (web/self-hosted). The desktop
+ * app overrides it with the real version from Electron (app.getVersion()).
+ */
+export const APP_VERSION: string = pkg.version;
