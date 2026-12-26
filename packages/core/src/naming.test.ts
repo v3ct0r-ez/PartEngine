@@ -5,6 +5,7 @@ import {
   generateComponentName,
   generateInternalCode,
   quantityCodeToken,
+  toIdentifier,
 } from './naming.js';
 
 describe('categoryCodePrefix', () => {
@@ -121,5 +122,14 @@ describe('collision-free quantity codes', () => {
   it('spells negative values so -5 V and +5 V differ', () => {
     expect(quantityCodeToken(-5, 'V')).toBe('NEG5V');
     expect(quantityCodeToken(5, 'V')).toBe('5V');
+  });
+});
+
+describe('toIdentifier', () => {
+  it('makes slugs the category form accepts', () => {
+    expect(toIdentifier('Quarzi')).toBe('quarzi');
+    expect(toIdentifier('Relè allo stato solido')).toBe('rele_allo_stato_solido');
+    expect(toIdentifier(' TRIAC / SCR (10-A) ')).toBe('triac_scr_10_a');
+    expect(toIdentifier('Ω')).toBe('');
   });
 });

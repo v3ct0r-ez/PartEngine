@@ -1,5 +1,6 @@
 'use client';
 
+import { Field as HintField } from '@/components/field';
 import { Modal } from '@/components/modal';
 import {
   createSupplier,
@@ -14,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 const inp = 'rounded border border-border bg-background px-2 py-1.5 text-sm';
+const LEAD_TIP = 'I giorni che passano di solito tra l’ordine e la consegna, es. 3.';
 
 export default function SuppliersPage() {
   const qc = useQueryClient();
@@ -57,7 +59,7 @@ export default function SuppliersPage() {
         >
           <Field label="Nome" value={name} onChange={setName} />
           <Field label="Email" value={email} onChange={setEmail} />
-          <Field label="Lead time (gg)" value={lead} onChange={setLead} type="number" />
+          <Field label="Lead time (gg)" hint={LEAD_TIP} value={lead} onChange={setLead} type="number" />
           <button type="submit" disabled={!name || create.isPending}
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
             Aggiungi fornitore
@@ -153,8 +155,8 @@ function EditModal({ supplier, onClose, onSaved }: { supplier: Supplier; onClose
           <Field label="Email" value={email} onChange={setEmail} />
           <Field label="Telefono" value={phone} onChange={setPhone} />
           <Field label="Sito web" value={website} onChange={setWebsite} />
-          <Field label="Lead time (gg)" value={lead} onChange={setLead} type="number" />
-          <Field label="Affidabilità (0-100)" value={reliability} onChange={setReliability} type="number" />
+          <Field label="Lead time (gg)" hint={LEAD_TIP} value={lead} onChange={setLead} type="number" />
+          <Field label="Affidabilità (0-100)" hint="Un voto che dai tu, da 0 a 100: serve a confrontare i fornitori nell’elenco." value={reliability} onChange={setReliability} type="number" />
         </div>
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">Note</span>
@@ -171,19 +173,20 @@ function EditModal({ supplier, onClose, onSaved }: { supplier: Supplier; onClose
 
 function Field({
   label,
+  hint,
   value,
   onChange,
   type = 'text',
 }: {
   label: string;
+  hint?: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">{label}</label>
+    <HintField label={label} hint={hint}>
       <input type={type} value={value} onChange={(e) => onChange(e.target.value)} className={inp} />
-    </div>
+    </HintField>
   );
 }

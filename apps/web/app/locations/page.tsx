@@ -1,5 +1,6 @@
 'use client';
 
+import { Field } from '@/components/field';
 import {
   createLocation,
   createWarehouse,
@@ -303,9 +304,15 @@ function WarehouseModal({
   return (
     <Modal title={existing ? 'Modifica magazzino' : 'Nuovo magazzino'} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (code && name) save.mutate(); }} className="space-y-3">
-        <input className={`${inp} w-full`} placeholder="Codice (es. WH1)" aria-label="Codice" value={code} onChange={(e) => setCode(e.target.value)} />
-        <input className={`${inp} w-full`} placeholder="Nome" aria-label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className={`${inp} w-full`} placeholder="Indirizzo (opzionale)" aria-label="Indirizzo" value={address ?? ''} onChange={(e) => setAddress(e.target.value)} />
+        <Field label="Codice" hint="Una sigla breve e unica per questo magazzino, es. WH1 o LAB.">
+          <input className={`${inp} w-full`} placeholder="es. WH1" value={code} onChange={(e) => setCode(e.target.value)} />
+        </Field>
+        <Field label="Nome" hint="Il nome con cui lo scegli negli elenchi, es. Laboratorio.">
+          <input className={`${inp} w-full`} placeholder="es. Laboratorio" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Indirizzo (opzionale)">
+          <input className={`${inp} w-full`} value={address ?? ''} onChange={(e) => setAddress(e.target.value)} />
+        </Field>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!code || !name || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
@@ -374,10 +381,9 @@ function LocationModal({
             <p className="text-xs text-muted-foreground">
               Il codice sarà <span className="font-mono">{modal.parentCode}-{slot || 'N'}</span>. Lascia vuoto per il prossimo slot disponibile.
             </p>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Numero slot (opzionale)</span>
+            <Field label="Numero slot (opzionale)" hint="Lo slot è il singolo scomparto in cui metti i componenti, es. una vaschetta del cassetto.">
               <input className={`${inp} w-full`} type="number" min={1} placeholder="auto" value={slot} onChange={(e) => setSlot(e.target.value)} autoFocus />
-            </label>
+            </Field>
           </>
         ) : isSlot ? (
           <p className="text-xs text-muted-foreground">
@@ -385,22 +391,19 @@ function LocationModal({
           </p>
         ) : (
           <>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Codice (formato A-01)</span>
-              <input className={`${inp} w-full font-mono`} placeholder="A-01" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Tipo</span>
+            <Field label="Codice (formato A-01)" hint="Una o più lettere, un trattino e due cifre. Per esempio la lettera indica lo scaffale e il numero il cassetto: A-01, A-02, B-01. Gli slot aggiungono un numero: A-01-3.">
+              <input className={`${inp} w-full font-mono`} placeholder="es. A-01" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus />
+            </Field>
+            <Field label="Tipo" hint="Che cos’è fisicamente. È solo una descrizione: compare nell’elenco e sull’etichetta.">
               <select className={`${inp} w-full`} value={kind} onChange={(e) => setKind(e.target.value as LocationKind)}>
                 {MAIN_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
               </select>
-            </label>
+            </Field>
           </>
         )}
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">Barcode (opzionale)</span>
-          <input className={`${inp} w-full`} placeholder="codice a barre" value={barcode ?? ''} onChange={(e) => setBarcode(e.target.value)} />
-        </label>
+        <Field label="Barcode (opzionale)" hint="Il codice a barre già presente sul contenitore, se ne ha uno. Viene mostrato accanto all’ubicazione; puoi lasciarlo vuoto.">
+          <input className={`${inp} w-full`} value={barcode ?? ''} onChange={(e) => setBarcode(e.target.value)} />
+        </Field>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm">Annulla</button>
           <button type="submit" disabled={!canSave || save.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">

@@ -298,9 +298,9 @@ export function ComponentEditor({
     <Modal title={editing ? 'Modifica componente' : 'Nuovo componente'} onClose={close} size="lg" z="z-20">
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Codice interno *"><input className={inp} value={internalCode} onChange={(e) => { setCodeTouched(true); setInternalCode(e.target.value); }} /></Field>
-          <Field label="Nome *"><input className={inp} value={name} onChange={(e) => { setNameTouched(true); setName(e.target.value); }} /></Field>
-          <Field label="Categoria *">
+          <Field label="Codice interno *" hint="Il codice unico del componente nel tuo magazzino, stampato sulle etichette. Si compone da solo dal prefisso della categoria e dai parametri; se lo scrivi tu, non cambia più da solo."><input className={inp} value={internalCode} onChange={(e) => { setCodeTouched(true); setInternalCode(e.target.value); }} /></Field>
+          <Field label="Nome *" hint="Si compone da solo dalla categoria e dai parametri, es. Resistori 10kΩ 1% 0603. Se lo scrivi tu, non cambia più da solo."><input className={inp} value={name} onChange={(e) => { setNameTouched(true); setName(e.target.value); }} /></Field>
+          <Field label="Categoria *" hint="Decide quali parametri compilare. Se la cambi, i parametri già inseriti vengono svuotati.">
             <select className={inp} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setParams({}); }}>
               {groups.map((g) => {
                 const opts = leaves.filter((l) => l.parentId === g.id);
@@ -324,8 +324,8 @@ export function ComponentEditor({
               <button type="button" onClick={addManufacturer} className="rounded border border-border px-2 text-sm" title="Nuovo produttore">+</button>
             </div>
           </Field>
-          <Field label="Tag (separati da virgola)"><input className={inp} value={tags} onChange={(e) => setTags(e.target.value)} /></Field>
-          <Field label="Produttori / MPN alternativi (separati da virgola)"><input className={inp} value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="es. Yageo RC0603, Vishay CRCW0603" /></Field>
+          <Field label="Tag (separati da virgola)" hint="Parole a tua scelta per ritrovare il componente con la ricerca, una parola ciascuna: es. arduino, audio. Maiuscole e minuscole contano."><input className={inp} value={tags} onChange={(e) => setTags(e.target.value)} /></Field>
+          <Field label="Produttori / MPN alternativi (separati da virgola)" hint="Componenti equivalenti di altri produttori che tieni nella stessa giacenza."><input className={inp} value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="es. Yageo RC0603, Vishay CRCW0603" /></Field>
         </div>
 
         {templates.length > 0 && (
@@ -343,11 +343,11 @@ export function ComponentEditor({
 
         <h3 className="mb-2 mt-5 text-xs font-semibold uppercase text-muted-foreground">Economia & scorte</h3>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="Scorta minima"><input className={inp} type="number" value={minQty} onChange={(e) => setMinQty(e.target.value)} /></Field>
-          <Field label="Scorta ideale"><input className={inp} type="number" value={idealQty} onChange={(e) => setIdealQty(e.target.value)} /></Field>
+          <Field label="Scorta minima" hint="Quando i pezzi disponibili arrivano a questa quantità compare l’avviso di scorta bassa e il componente viene proposto per il riordino. Con 0 nessun avviso di scorta bassa."><input className={inp} type="number" value={minQty} onChange={(e) => setMinQty(e.target.value)} /></Field>
+          <Field label="Scorta ideale" hint="La quantità a cui vuoi tornare con un riordino. Se è vuota si usa la scorta massima, altrimenti il doppio della minima."><input className={inp} type="number" value={idealQty} onChange={(e) => setIdealQty(e.target.value)} /></Field>
           <Field label="Scorta massima"><input className={inp} type="number" value={maxQty} onChange={(e) => setMaxQty(e.target.value)} /></Field>
-          <Field label="Ultimo prezzo"><input className={inp} type="number" step="0.0001" value={lastPrice} onChange={(e) => setLastPrice(e.target.value)} /></Field>
-          <Field label="Prezzo medio"><input className={inp} type="number" step="0.0001" value={avgPrice} onChange={(e) => setAvgPrice(e.target.value)} /></Field>
+          <Field label="Ultimo prezzo" hint="L’ultimo prezzo di un pezzo. Si aggiorna da solo con i listini dei fornitori e gli ordini ricevuti."><input className={inp} type="number" step="0.0001" value={lastPrice} onChange={(e) => setLastPrice(e.target.value)} /></Field>
+          <Field label="Prezzo medio" hint="Prezzo per un pezzo, usato per il valore del magazzino. Si aggiorna da solo con i listini dei fornitori e gli ordini ricevuti."><input className={inp} type="number" step="0.0001" value={avgPrice} onChange={(e) => setAvgPrice(e.target.value)} /></Field>
           <Field label="Valuta"><input className={inp} value={currency} onChange={(e) => setCurrency(e.target.value)} /></Field>
         </div>
 

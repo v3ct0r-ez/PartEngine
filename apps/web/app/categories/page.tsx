@@ -14,13 +14,34 @@ import {
   type CategoryField,
   type FieldType,
 } from '@/lib/api';
+import { Field } from '@/components/field';
+import { InfoDot } from '@/components/info-dot';
 import { confirmDialog, toast } from '@/components/ui-dialogs';
 import { FIELD_TYPE_LABEL } from '@/lib/ui';
+import { categoryCodePrefix, toIdentifier } from '@partengine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
 const FIELD_TYPES: FieldType[] = ['STRING', 'TEXT', 'NUMBER', 'QUANTITY', 'BOOLEAN', 'ENUM', 'DATE'];
 const inp = 'rounded border border-border bg-background px-2 py-1.5 text-sm';
+
+const TIP = {
+  kind: 'Categoria: contiene i componenti e ha i suoi parametri (es. Quarzi).\nGruppo: riunisce più categorie e non contiene componenti (es. Componenti passivi).',
+  name: 'Il nome che vedi negli elenchi, al plurale come le altre categorie. È anche l’inizio del nome automatico dei componenti: «Quarzi 16MHz HC49».',
+  groupName: 'Il titolo sotto cui compaiono le categorie, es. Componenti passivi.',
+  slug: 'Identificativo interno, unico e non modificabile dopo la creazione. Solo lettere minuscole senza accenti, numeri e _ (es. quarzi). Viene proposto dal nome: di solito va bene così.',
+  parent: 'Il gruppo sotto cui compare la categoria. Se manca quello giusto, crea prima un elemento di tipo Gruppo.',
+  prefix: 'Le lettere con cui iniziano i codici automatici dei componenti: Y → Y-16MHZ-HC49. Usa la sigla degli schemi elettrici: R resistori, C condensatori, L induttori, D diodi, Q transistor, U integrati, J connettori, K relè, Y quarzi. Più categorie possono avere lo stesso prefisso.',
+  label: 'Il nome del parametro che vedi nella scheda del componente e nei filtri, es. Frequenza.',
+  key: 'Identificativo interno del parametro, non modificabile dopo. Viene proposto dall’etichetta; se un’altra categoria ha già lo stesso parametro, viene ripresa la sua chiave, così la ricerca li tratta allo stesso modo.\nPer il contenitore usa footprint o package: sono le chiavi che riempiono la colonna Footprint.',
+  type: 'Quantità con unità: valori come 10k, 100nF, 16MHz. Si filtra per intervallo.\nNumero: senza unità, es. numero di pin.\nElenco: scelta tra valori fissi, es. SMD, THT.\nTesto breve / Testo: testo libero.\nSì/No: casella da spuntare.\n\nQuantità ed elenchi entrano nel nome e nel codice automatici dei componenti.',
+  unit: 'L’unità di base, senza prefissi: Ω, F, H, V, A, W, Hz (oppure %, °C, mm…). Scrivi A e non mA: quando compili il componente puoi scrivere 100m o 100mA e il valore viene convertito.',
+  options: 'I valori tra cui scegliere, separati da virgola: SMD, THT. Nel componente si potranno usare solo questi.',
+  required: 'Il componente non si può salvare finché questo parametro è vuoto. Usalo solo per il dato che lo identifica, es. la frequenza di un quarzo.',
+};
+
+/** "mA" → "A": quantities are stored in base units, the prefix goes in the value. */
+const baseUnit = (unit: string) => /^[pnuµmkMG](Ω|F|H|V|A|W|Hz)$/.exec(unit.trim())?.[1];
 
 export default function CategoriesPage() {
   const qc = useQueryClient();
@@ -35,8 +56,10 @@ export default function CategoriesPage() {
 
   // create
   const [kind, setKind] = useState<'group' | 'leaf'>('leaf');
-  const [slug, setSlug] = useState('');
   const [name, setName] = useState('');
+  // null = follow the name until the user types a slug of their own.
+  const [ownSlug, setOwnSlug] = useState<string | null>(null);
+  const slug = ownSlug ?? toIdentifier(name);
   const [parentId, setParentId] = useState('');
   const [codePrefix, setCodePrefix] = useState('');
   const create = useMutation({
@@ -49,7 +72,7 @@ export default function CategoriesPage() {
         parentId: kind === 'leaf' ? parentId || undefined : undefined,
         codePrefix: kind === 'leaf' ? codePrefix || undefined : undefined,
       }),
-    onSuccess: () => { setSlug(''); setName(''); setCodePrefix(''); refresh(); },
+    onSuccess: () => { setOwnSlug(null); setName(''); setCodePrefix(''); refresh(); },
   });
   const delCat = useMutation({ mutationFn: deleteCategory, onSuccess: () => { setSelectedId(null); refresh(); } });
 
@@ -62,29 +85,44 @@ export default function CategoriesPage() {
 
       <form onSubmit={(e) => { e.preventDefault(); if (slug && name && (kind === 'group' || parentId)) create.mutate(); }}
         className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-4">
-        <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Tipo</span>
+        <Field label="Tipo" hint={TIP.kind}>
           <select className={inp} value={kind} onChange={(e) => setKind(e.target.value as 'group' | 'leaf')}>
             <option value="leaf">Categoria</option><option value="group">Gruppo</option>
-          </select></label>
-        <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Slug</span>
-          <input className={inp} value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} placeholder="crystals" /></label>
-        <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Nome</span>
-          <input className={inp} value={name} onChange={(e) => setName(e.target.value)} placeholder="Quarzi" /></label>
+          </select>
+        </Field>
+        <Field label="Nome" hint={kind === 'group' ? TIP.groupName : TIP.name}>
+          <input className={`${inp} w-48`} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'group' ? 'es. Componenti passivi' : 'es. Quarzi'} />
+        </Field>
+        <Field label="Slug" hint={TIP.slug}>
+          <input className={`${inp} w-44 font-mono`} value={slug} placeholder="dal nome"
+            onChange={(e) => setOwnSlug(e.target.value.toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_]/g, '') || null)} />
+        </Field>
         {kind === 'leaf' && (
           <>
-            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Gruppo</span>
+            <Field label="Gruppo" hint={TIP.parent}>
               <select className={inp} value={parentId} onChange={(e) => setParentId(e.target.value)}>
-                <option value="">—</option>
+                <option value="">Scegli…</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select></label>
-            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Prefisso codice</span>
-              <input className={`${inp} w-24`} value={codePrefix} onChange={(e) => setCodePrefix(e.target.value.toUpperCase())} placeholder="Y" /></label>
+              </select>
+            </Field>
+            <Field label="Prefisso codice" hint={`${TIP.prefix}${slug ? `\nSe lo lasci vuoto si usa ${categoryCodePrefix(slug, name)}.` : ''}`}>
+              <input className={`${inp} w-24`} value={codePrefix} onChange={(e) => setCodePrefix(e.target.value.toUpperCase())} placeholder={slug ? categoryCodePrefix(slug, name) : 'es. Y'} />
+            </Field>
           </>
         )}
         <button type="submit" disabled={!slug || !name || (kind === 'leaf' && !parentId) || create.isPending}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">+ Crea</button>
         {create.isError && <span className="text-xs text-red-500">{(create.error as Error).message}</span>}
       </form>
+
+      <details className="rounded-lg border border-border px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-medium">Come creare una categoria: esempio con i quarzi</summary>
+        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted-foreground">
+          <li>Crea la categoria: nome <b>Quarzi</b>, slug <b>quarzi</b> (proposto dal nome), gruppo <b>Componenti passivi</b>, prefisso <b>Y</b>.</li>
+          <li>Selezionala nell’elenco qui sotto e aggiungi i parametri, dal più importante: <b>Frequenza</b> (quantità, unità Hz, obbligatorio), <b>Capacità di carico</b> (quantità, unità F), <b>Montaggio</b> (elenco: SMD, THT).</li>
+          <li>Crea un componente nella nuova categoria: scrivendo 16M e 18p, nome e codice diventano <b>Quarzi 16MHz 18pF</b> e <b>Y-16MHZ-18PF</b>.</li>
+        </ol>
+      </details>
 
       <div className="flex gap-6">
         <div className="w-64 shrink-0 space-y-2 border-r border-border pr-3 text-sm">
@@ -112,7 +150,7 @@ export default function CategoriesPage() {
 
         <div className="flex-1">
           {selected ? (
-            <CategoryDetail key={selected.id} category={selected} onChange={refresh} onDelete={async () => {
+            <CategoryDetail key={selected.id} category={selected} categories={categories} onChange={refresh} onDelete={async () => {
               const n = selected._count?.components ?? 0;
               const what = selected.isGroup ? 'il gruppo' : 'la categoria';
               if (await confirmDialog(`Eliminare ${what} «${selected.name}»?${n ? ` Contiene ${n} componenti: l'eliminazione verrà rifiutata.` : ''}`)) {
@@ -128,7 +166,7 @@ export default function CategoriesPage() {
   );
 }
 
-function CategoryDetail({ category, onChange, onDelete, delError }: { category: Category; onChange: () => void; onDelete: () => void; delError?: string }) {
+function CategoryDetail({ category, categories, onChange, onDelete, delError }: { category: Category; categories: Category[]; onChange: () => void; onDelete: () => void; delError?: string }) {
   const [catName, setCatName] = useState(category.name);
   const [prefix, setPrefix] = useState(category.codePrefix ?? '');
   const save = useMutation({ mutationFn: () => updateCategory(category.id, { name: catName, codePrefix: prefix || undefined }), onSuccess: onChange });
@@ -137,11 +175,13 @@ function CategoryDetail({ category, onChange, onDelete, delError }: { category: 
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex items-end gap-2">
-          <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Nome {category.isGroup ? '(gruppo)' : ''}</span>
-            <input className={inp} value={catName} onChange={(e) => setCatName(e.target.value)} /></label>
+          <Field label={category.isGroup ? 'Nome (gruppo)' : 'Nome'} hint={category.isGroup ? TIP.groupName : TIP.name}>
+            <input className={inp} value={catName} onChange={(e) => setCatName(e.target.value)} />
+          </Field>
           {!category.isGroup && (
-            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">Prefisso</span>
-              <input className={`${inp} w-24`} value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} /></label>
+            <Field label="Prefisso" hint={`${TIP.prefix}\nSe lo cambi, i codici già assegnati restano come sono.`}>
+              <input className={`${inp} w-24`} value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} />
+            </Field>
           )}
           {(catName !== category.name || prefix !== (category.codePrefix ?? '')) && (
             <button onClick={() => save.mutate()} className="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">Salva</button>
@@ -151,28 +191,35 @@ function CategoryDetail({ category, onChange, onDelete, delError }: { category: 
         <button onClick={onDelete} className="rounded-md border border-red-500/40 px-3 py-1.5 text-xs text-red-600">Elimina</button>
       </div>
       {delError && <p className="text-xs text-red-500">{delError}</p>}
-      {!category.isGroup && <CategoryFields category={category} onChange={onChange} />}
+      {!category.isGroup && <CategoryFields category={category} categories={categories} onChange={onChange} />}
       {category.isGroup && <p className="text-sm text-muted-foreground">I gruppi non hanno parametri; contengono categorie.</p>}
     </div>
   );
 }
 
-function CategoryFields({ category, onChange }: { category: Category; onChange: () => void }) {
-  const [key, setKey] = useState('');
+function CategoryFields({ category, categories, onChange }: { category: Category; categories: Category[]; onChange: () => void }) {
   const [label, setLabel] = useState('');
   const [type, setType] = useState<FieldType>('QUANTITY');
   const [unit, setUnit] = useState('');
   const [options, setOptions] = useState('');
   const [required, setRequired] = useState(false);
+  // Until the user types a key: the one another category already uses for the
+  // same parameter ("Tensione" in V → voltage), else one made from the label.
+  const [ownKey, setOwnKey] = useState<string | null>(null);
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const known = categories
+    .flatMap((c) => c.fields)
+    .find((f) => same(f.label, label) && f.type === type && (type !== 'QUANTITY' || (f.unit ?? '') === unit.trim()));
+  const key = ownKey ?? known?.key ?? toIdentifier(label);
 
   const add = useMutation({
     meta: { inlineError: true },
     mutationFn: () => addCategoryField(category.id, {
-      key, label, type, unit: unit || undefined,
+      key, label, type, unit: type === 'QUANTITY' ? unit.trim() || undefined : undefined,
       options: type === 'ENUM' ? options.split(',').map((o) => o.trim()).filter(Boolean) : undefined,
       required,
     }),
-    onSuccess: () => { setKey(''); setLabel(''); setUnit(''); setOptions(''); setRequired(false); onChange(); },
+    onSuccess: () => { setOwnKey(null); setLabel(''); setUnit(''); setOptions(''); setRequired(false); onChange(); },
   });
   const del = useMutation({ mutationFn: deleteCategoryField, onSuccess: onChange });
 
@@ -247,21 +294,28 @@ function CategoryFields({ category, onChange }: { category: Category; onChange: 
       </table>
 
       <form onSubmit={(e) => { e.preventDefault(); if (key && label) add.mutate(); }} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-4">
-        <Field l="Chiave"><input className={inp} value={key} onChange={(e) => setKey(e.target.value)} placeholder="resistance" /></Field>
-        <Field l="Etichetta"><input className={inp} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Valore" /></Field>
-        <Field l="Tipo"><select className={inp} value={type} onChange={(e) => setType(e.target.value as FieldType)}>{FIELD_TYPES.map((t) => <option key={t} value={t}>{FIELD_TYPE_LABEL[t] ?? t}</option>)}</select></Field>
-        {type === 'QUANTITY' && <Field l="Unità"><input className={inp} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Ω" /></Field>}
-        {type === 'ENUM' && <Field l="Opzioni (virgola)"><input className={inp} value={options} onChange={(e) => setOptions(e.target.value)} placeholder="N, P" /></Field>}
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> obbligatorio</label>
+        <Field label="Etichetta" hint={TIP.label}><input className={inp} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="es. Frequenza" /></Field>
+        <Field label="Chiave" hint={TIP.key}>
+          <input className={`${inp} font-mono`} value={key} placeholder="dall’etichetta"
+            onChange={(e) => setOwnKey(e.target.value.replace(/[\s-]+/g, '_').replace(/[^a-zA-Z0-9_]/g, '') || null)} />
+        </Field>
+        <Field label="Tipo" hint={TIP.type}><select className={inp} value={type} onChange={(e) => setType(e.target.value as FieldType)}>{FIELD_TYPES.map((t) => <option key={t} value={t}>{FIELD_TYPE_LABEL[t] ?? t}</option>)}</select></Field>
+        {type === 'QUANTITY' && <Field label="Unità" hint={TIP.unit}><input className={`${inp} w-24`} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="es. Hz" /></Field>}
+        {type === 'ENUM' && <Field label="Opzioni (virgola)" hint={TIP.options}><input className={inp} value={options} onChange={(e) => setOptions(e.target.value)} placeholder="es. SMD, THT" /></Field>}
+        <span className="flex items-center gap-1 pb-1.5 text-sm">
+          <label className="flex items-center gap-1"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> obbligatorio</label>
+          <InfoDot text={TIP.required} />
+        </span>
         <button type="submit" disabled={!key || !label || add.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">+ Parametro</button>
         {add.isError && <span className="text-xs text-red-500">{(add.error as Error).message}</span>}
+        {type === 'QUANTITY' && baseUnit(unit) && (
+          <p role="status" className="w-full text-xs text-amber-700 dark:text-amber-400">
+            Meglio l’unità di base: scrivi {baseUnit(unit)} invece di {unit.trim()}. Nel componente potrai comunque inserire valori in {unit.trim()}.
+          </p>
+        )}
       </form>
     </div>
   );
-}
-
-function Field({ l, children }: { l: string; children: React.ReactNode }) {
-  return <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{l}</span>{children}</label>;
 }
 
 function EditableFieldRow({

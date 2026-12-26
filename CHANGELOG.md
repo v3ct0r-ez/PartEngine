@@ -10,6 +10,10 @@ All notable changes to PartEngine are documented here. Versions follow
   in MB e si può rimandare con "Più tardi" (si riapre dall'etichetta in basso a sinistra).
 - **Verifica aggiornamenti**: nuovo pulsante in Impostazioni per controllare subito, oltre al
   controllo automatico.
+- **Suggerimenti "?"** su cosa inserire in Categorie e parametri, Componenti, Ubicazioni, Fornitori
+  e Utenti; si leggono anche con la tastiera e sugli schermi touch.
+- **Categorie**: esempio guidato, slug e chiave dei parametri proposti in automatico, avviso se
+  l'unità di misura ha un prefisso (mA invece di A).
 
 ### Correzioni
 - Se il download di un aggiornamento fallisce, l'app lo segnala e permette di riprovare: prima

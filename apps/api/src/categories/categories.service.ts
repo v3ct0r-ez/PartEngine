@@ -43,7 +43,7 @@ export class CategoriesService {
 
   async create(dto: CreateCategoryDto) {
     const exists = await this.prisma.category.findUnique({ where: { slug: dto.slug } });
-    if (exists) throw new BadRequestException(`Category slug '${dto.slug}' already exists`);
+    if (exists) throw new BadRequestException(`Esiste già una categoria con slug «${dto.slug}»: scegline un altro`);
     return this.prisma.category.create({
       data: {
         slug: dto.slug,
@@ -88,7 +88,7 @@ export class CategoriesService {
     const dup = await this.prisma.categoryField.findUnique({
       where: { categoryId_key: { categoryId, key: dto.key } },
     });
-    if (dup) throw new BadRequestException(`Field '${dto.key}' already exists in this category`);
+    if (dup) throw new BadRequestException(`Questa categoria ha già un parametro con chiave «${dto.key}»`);
     return this.prisma.categoryField.create({
       data: {
         categoryId,

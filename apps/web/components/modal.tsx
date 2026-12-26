@@ -75,7 +75,8 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 ${z} flex items-center justify-center bg-black/40 p-4`}
+      // m-0: a parent's space-y-* would shift the backdrop down.
+      className={`fixed inset-0 !m-0 ${z} flex items-center justify-center bg-black/40 p-4`}
       onMouseDown={(e) => {
         if (dismissOnBackdrop && e.target === e.currentTarget) onClose();
       }}

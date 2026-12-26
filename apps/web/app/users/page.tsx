@@ -1,5 +1,7 @@
 'use client';
 
+import { Field } from '@/components/field';
+import { InfoDot } from '@/components/info-dot';
 import {
   adminResetPassword,
   createUser,
@@ -18,6 +20,13 @@ import { useState } from 'react';
 
 const ROLES: UserRole[] = ['SUPER_ADMIN', 'WAREHOUSE_MANAGER', 'TECHNICIAN', 'PURCHASING', 'VIEWER'];
 const inp = 'rounded border border-border bg-background px-2 py-1.5 text-sm';
+const ROLE_TIP = [
+  'Amministratore: può fare tutto, utenti compresi.',
+  'Responsabile magazzino: tutto tranne la gestione degli utenti.',
+  'Tecnico: componenti, movimenti, kit, BOM e conta dell’inventario.',
+  'Acquisti: fornitori, prezzi, ordini e BOM.',
+  'Sola lettura: può solo consultare.',
+].join('\n');
 
 export default function UsersPage() {
   const qc = useQueryClient();
@@ -88,10 +97,10 @@ export default function UsersPage() {
 
       <form onSubmit={(e) => { e.preventDefault(); if (email && fullName && password.length >= 8) create.mutate(); }}
         className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-4">
-        <Field l="Email"><input className={inp} type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field l="Nome"><input className={inp} name="fullName" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
-        <Field l="Password (min 8)"><input className={inp} type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        <Field l="Ruolo"><select className={inp} value={role} onChange={(e) => setRole(e.target.value as UserRole)}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select></Field>
+        <Field label="Email"><input className={inp} type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Nome"><input className={inp} name="fullName" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
+        <Field label="Password (min 8)"><input className={inp} type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="Ruolo" hint={ROLE_TIP}><select className={inp} value={role} onChange={(e) => setRole(e.target.value as UserRole)}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select></Field>
         <button type="submit" disabled={!email || !fullName || password.length < 8 || create.isPending}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">+ Crea utente</button>
         {create.isError && <span className="text-xs text-red-500">{(create.error as Error).message}</span>}
@@ -157,19 +166,22 @@ export default function UsersPage() {
       <form onSubmit={(e) => { e.preventDefault(); if (userId && warehouseId) grant.mutate(); }}
         className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-4">
         <h2 className="w-full text-sm font-semibold">Concedi accesso a un magazzino</h2>
-        <Field l="Utente">
+        <Field label="Utente">
           <select className={inp} value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">—</option>
             {users.data?.filter((u) => u.role !== 'SUPER_ADMIN' && u.role !== 'WAREHOUSE_MANAGER').map((u) => <option key={u.id} value={u.id}>{u.email}</option>)}
           </select>
         </Field>
-        <Field l="Magazzino">
+        <Field label="Magazzino">
           <select className={inp} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
             <option value="">—</option>
             {warehouses.data?.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         </Field>
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={canWrite} onChange={(e) => setCanWrite(e.target.checked)} /> scrittura</label>
+        <span className="flex items-center gap-1 pb-1.5 text-sm">
+          <label className="flex items-center gap-1"><input type="checkbox" checked={canWrite} onChange={(e) => setCanWrite(e.target.checked)} /> scrittura</label>
+          <InfoDot text="Con scrittura l’utente può caricare, scaricare e spostare i componenti di questo magazzino, se il suo ruolo lo prevede. Senza, può solo consultarlo." />
+        </span>
         <button type="submit" disabled={!userId || !warehouseId || grant.isPending}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">Concedi</button>
         {grant.isError && <span className="text-xs text-red-500">{(grant.error as Error).message}</span>}
@@ -177,8 +189,4 @@ export default function UsersPage() {
       </form>
     </div>
   );
-}
-
-function Field({ l, children }: { l: string; children: React.ReactNode }) {
-  return <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{l}</span>{children}</label>;
 }

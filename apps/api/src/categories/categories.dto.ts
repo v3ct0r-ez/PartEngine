@@ -20,7 +20,7 @@ export const FIELD_TYPES = [
 ] as const;
 
 export class CreateCategoryDto {
-  @Matches(/^[a-z0-9_]+$/, { message: 'slug: only lowercase letters, digits and _' })
+  @Matches(/^[a-z0-9_]+$/, { message: 'Slug: solo lettere minuscole senza accenti, numeri e _' })
   slug: string;
   @IsString() name: string;
   @IsOptional() @IsString() icon?: string;
@@ -37,7 +37,7 @@ export class UpdateCategoryDto {
 }
 
 export class FieldDto {
-  @Matches(/^[a-zA-Z0-9_]+$/, { message: 'key: letters, digits and _ only' })
+  @Matches(/^[a-zA-Z0-9_]+$/, { message: 'Chiave: solo lettere senza accenti, numeri e _' })
   key: string;
   @IsString() label: string;
   @IsIn(FIELD_TYPES) type: (typeof FIELD_TYPES)[number];

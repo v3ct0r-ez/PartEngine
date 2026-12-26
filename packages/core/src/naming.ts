@@ -33,6 +33,19 @@ export function categoryCodePrefix(slug?: string, name?: string): string {
   return (base.slice(0, 3) || 'P').toUpperCase();
 }
 
+/**
+ * Turn a label into a valid category slug / parameter key: lowercase ASCII
+ * letters, digits and "_" ("Relè allo stato solido" → "rele_allo_stato_solido").
+ */
+export function toIdentifier(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
 export interface NamingParts {
   categoryName?: string;
   /** Formatted primary value, e.g. "10kΩ" / "100nF". */
