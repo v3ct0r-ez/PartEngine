@@ -96,6 +96,7 @@ describe('values written the usual way, given the unit of the field', () => {
     ['620nm', 'nm', 620], ['1.55µm', 'nm', 1550], ['2000mcd', 'mcd', 2000], ['2cd', 'mcd', 2000],
     ['30nC', 'C', 30e-9], ['2m', 'm', 2], ['10mm', 'm', 0.01], ['20m', 'A', 0.02], ['20mA', 'A', 0.02],
     ['1Mbps', 'bit/s', 1e6], ['1 Mbit/s', 'bit/s', 1e6], ['1M', 'bit/s', 1e6], ['100ksps', 'Hz', 1e5],
+    ['3950K', 'K', 3950], ['3950k', 'K', 3950], ['±20ppm', 'ppm', 20], ['50ns', 's', 50e-9],
     ['100ppm', 'ppm/°C', 100], ['50ppm/°C', 'ppm/°C', 50], ['10k\u2126', 'Ω', 1e4], ['4k7', 'Ω', 4700],
   ])('%s in %s', (raw, unit, expected) => {
     expect(parseQuantity(raw, unit)?.magnitude).toBeCloseTo(expected, 12);

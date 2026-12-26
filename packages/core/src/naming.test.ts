@@ -152,6 +152,11 @@ describe('different parts of the default categories get different codes', () => 
     ['dev_boards', { platform: 'ESP32' }, { platform: 'Arduino Uno' }],
     ['displays', { resolution: '128x64' }, { resolution: '128x32' }],
     ['fans', { size: '40x40x10' }, { size: '60x60x15' }],
+    ['ic_sockets', { type: 'DIP', pins: 28, width: '7.62' }, { type: 'DIP', pins: 28, width: '15.24' }],
+    ['battery_holders', { form_factor: '18650', mounting: 'SMD' }, { form_factor: '18650', mounting: 'Con fili' }],
+    ['breakout_modules', { chip: 'BME280' }, { chip: 'BMP280' }],
+    ['encoders', { pulses_per_rev: 20 }, { pulses_per_rev: 24 }],
+    ['resistor_networks', { resistance: '10k', elements: 4 }, { resistance: '10k', elements: 8 }],
     ['batteries', { capacity: '2000mAh', form_factor: '18650' }, { capacity: '2000mAh', form_factor: '21700' }],
   ])('%s %o / %o', (slug, a, b) => {
     expect(named(slug, a).code).not.toBe(named(slug, b).code);

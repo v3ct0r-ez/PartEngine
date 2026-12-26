@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
 import { TAXONOMY, type TaxonomyGroup } from '@partengine/core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { SeedService } from '../src/seed/seed.service';
@@ -34,7 +36,7 @@ describeDb('default categories after an update', () => {
     expect(await seed.syncDefaultCategories()).toEqual([]); // plain restart
     expect(await all()).toEqual(before);
 
-    const next = withNew({ slug: 'passive', name: 'x', categories: [leaf('test_varistors', 'Varistori')] });
+    const next = withNew({ slug: 'passive', name: 'x', categories: [leaf('test_varistors', 'Prova A')] });
     expect(await seed.syncDefaultCategories(next)).toEqual(['test_varistors']);
     const added = (await bySlug('test_varistors'))!;
     expect([added.parent?.slug, added.isSystem, added.fields.map((f) => f.key)]).toEqual(['passive', true, ['power']]);
@@ -55,10 +57,10 @@ describeDb('default categories after an update', () => {
 
   it("keeps the user's category when a new default has the same slug or name", async () => {
     const passive = (await bySlug('passive'))!;
-    await ctx.categories.create({ slug: 'test_crystals', name: 'I miei quarzi', parentId: passive.id } as never);
-    await ctx.categories.create({ slug: 'mie_antenne', name: 'antenne ', parentId: passive.id } as never);
+    await ctx.categories.create({ slug: 'test_crystals', name: 'La mia prova B', parentId: passive.id } as never);
+    await ctx.categories.create({ slug: 'mia_prova_c', name: 'prova c ', parentId: passive.id } as never);
     const before = await all();
-    const next = withNew({ slug: 'passive', name: 'x', categories: [leaf('test_crystals', 'Quarzi'), leaf('test_antennas', 'Antenne')] });
+    const next = withNew({ slug: 'passive', name: 'x', categories: [leaf('test_crystals', 'Prova B'), leaf('test_antennas', 'Prova C')] });
     expect(await seed.syncDefaultCategories(next)).toEqual([]);
     expect(await all()).toEqual(before);
   });
@@ -75,5 +77,21 @@ describeDb('default categories after an update', () => {
     expect([servos.parent?.slug, servos.parent?.name, servos.parent?.isGroup]).toEqual(['test_robotics_2', 'Robotica', true]);
     expect((await bySlug('test_lenses'))!.parentId).toBe((await bySlug('test_prisms'))!.parentId);
     expect((await bySlug('test_robotics'))!.name).toBe('Robot vari');
+  });
+
+  it('a 1.0.1 warehouse receives the categories added in 1.0.2', async () => {
+    const old = new Set((JSON.parse(readFileSync(path.join(__dirname, 'fixtures', 'parameters-1.0.1.json'), 'utf8')) as { slug: string }[]).map((c) => c.slug));
+    const added = TAXONOMY.flatMap((g) => g.categories).filter((c) => !old.has(c.slug));
+    expect(added).toHaveLength(16);
+    const slugs = added.map((c) => c.slug);
+    await ctx.prisma.category.deleteMany({ where: { slug: { in: [...slugs, 'audio'] } } });
+    await ctx.prisma.defaultCategory.deleteMany({ where: { slug: { in: slugs } } });
+    const before = await all();
+
+    expect((await seed.syncDefaultCategories()).sort()).toEqual([...slugs].sort());
+    const isNew = (c: { slug: string }) => slugs.includes(c.slug) || c.slug === 'audio';
+    expect((await all()).filter((c) => !isNew(c))).toEqual(before);
+    expect((await bySlug('buzzers_speakers'))!.parent).toMatchObject({ slug: 'audio', name: 'Audio', isGroup: true });
+    expect((await bySlug('crystals'))!.fields.length).toBe(added.find((c) => c.slug === 'crystals')!.fields.length);
   });
 });

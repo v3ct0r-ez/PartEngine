@@ -93,6 +93,30 @@ const CATEGORY_KEYWORDS: Record<string, string> = {
   vite: 'screws',
   viti: 'screws',
   guaina: 'heat_shrink',
+  batterie: 'batteries',
+  termistore: 'thermistors',
+  ntc: 'thermistors',
+  varistore: 'varistors',
+  mov: 'varistors',
+  quarzo: 'crystals',
+  cristallo: 'crystals',
+  risonatore: 'crystals',
+  crystal: 'crystals',
+  oscillatore: 'oscillators',
+  ponte: 'bridge_rectifiers',
+  igbt: 'igbts',
+  comparatore: 'comparators',
+  timer: 'timers_rtc',
+  rtc: 'timers_rtc',
+  orologio: 'timers_rtc',
+  portabatteria: 'battery_holders',
+  zoccolo: 'ic_sockets',
+  antenna: 'antennas',
+  encoder: 'encoders',
+  joystick: 'encoders',
+  buzzer: 'buzzers_speakers',
+  cicalino: 'buzzers_speakers',
+  altoparlante: 'buzzers_speakers',
 };
 
 const FOOTPRINTS = new Set([
@@ -124,7 +148,8 @@ export interface ParseSearchOptions {
 /**
  * Build a keyword→slug map from a list of categories. Each category contributes
  * its slug, its full lowercased name, and each word of the name (so multi-word
- * names like "Buck Converter" still match token-by-token). The built-in synonyms
+ * names like "Buck Converter" still match token-by-token), except the words that
+ * several names share ("Moduli wireless", "Moduli DC/DC"). The built-in synonyms
  * are kept only for categories that exist: a deleted one would match nothing.
  * Use the result as `categoryKeywords` in {@link parseSearchQuery}.
  */
@@ -135,13 +160,19 @@ export function buildCategoryKeywords(
   const map: Record<string, string> = Object.fromEntries(
     Object.entries(CATEGORY_KEYWORDS).filter(([, slug]) => slugs.has(slug)),
   );
+  const byWord = new Map<string, Set<string>>();
+  for (const c of categories) {
+    const name = c.name.toLowerCase().trim();
+    // "AC/DC" and "(BMS)" both as written and without the punctuation.
+    for (const word of [...name.split(/\s+/), ...name.split(/[\s/()]+/)]) {
+      if (word.length > 2) byWord.set(word, (byWord.get(word) ?? new Set()).add(c.slug));
+    }
+  }
+  for (const [word, owners] of byWord) if (owners.size === 1 && !(word in map)) map[word] = [...owners][0];
   for (const c of categories) {
     map[c.slug.toLowerCase()] = c.slug;
     const name = c.name.toLowerCase().trim();
     if (name) map[name] = c.slug;
-    for (const word of name.split(/\s+/)) {
-      if (word.length > 2 && !(word in map)) map[word] = c.slug;
-    }
   }
   return map;
 }
@@ -209,11 +240,18 @@ export function parseSearchQuery(input: string, options: ParseSearchOptions = {}
 function primaryParamForCategory(category?: string): string | undefined {
   switch (category) {
     case 'resistors':
+    case 'trimmers':
+    case 'potentiometers':
+    case 'thermistors':
+    case 'resistor_networks':
       return 'resistance';
     case 'capacitors':
       return 'capacitance';
     case 'inductors':
       return 'inductance';
+    case 'crystals':
+    case 'oscillators':
+      return 'frequency';
     default:
       return undefined;
   }

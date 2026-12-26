@@ -68,11 +68,12 @@ const UNIT_ALIASES: Record<string, Record<string, number>> = {
   Hz: { 'S/s': 1, sps: 1 },
   B: { byte: 1, bit: 1 / 8, b: 1 / 8 }, // memories are often sold in Mbit
   'bit/s': { bps: 1, 'b/s': 1 },
+  K: { k: 1 }, // kelvin (the Beta of a thermistor): "3950k" is not 3.95 million
   'ppm/°C': { 'ppm/C': 1, 'ppm/K': 1, ppm: 1 },
 };
 
 /** Units that don't take an SI prefix: 0.5% is not "500m%". */
-const PLAIN_UNITS = new Set(['%', 'ppm', 'ppm/°C', '°C', 'dB', 'dBm', 'rpm', 'giri', 'bit']);
+const PLAIN_UNITS = new Set(['%', 'ppm', 'ppm/°C', '°C', 'K', 'dB', 'dBm', 'dBi', 'rpm', 'giri', 'bit']);
 const PREFIXED_UNIT_RE = /^([pnuµμmkMG])(Hz|Ω|ohm|F|H|V|A|W|S|m|s|g|cd|Ah|Wh|B|C|N|J|Pa|bit\/s)$/;
 
 /** "mcd" → { mult: 1e-3, base: "cd" }; null if the unit has no prefix of its own. */

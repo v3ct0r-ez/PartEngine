@@ -391,6 +391,7 @@ function Field({ label, err, hint, children }: { label: string; err?: string; hi
 const UNIT_EXAMPLES: Record<string, string> = {
   F: '100nF', H: '10µH', V: '3.3V', A: '500mA', W: '250mW', Hz: '16MHz', B: '16MB', Ah: '2000mAh', C: '30nC',
   m: '1.5m', 'bit/s': '1Mbit/s', '%': '1%', 'ppm/°C': '50ppm/°C', nm: '620nm', mcd: '2000mcd',
+  ppm: '20ppm', K: '3950K', J: '10J', s: '50ns', dBi: '3dBi',
 };
 const unitExample = (unit: string) => UNIT_EXAMPLES[unit] ?? (takesPrefix(unit) ? `4.7k${unit}` : `10${unit}`);
 

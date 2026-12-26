@@ -119,11 +119,11 @@ const NAME_ENUM_DENYLIST = new Set(['mount', 'series', 'technology']);
 const NAME_TEXT_KEYS = new Set([
   'type', 'family', 'function', 'package', 'form_factor', 'thread', 'length', 'pitch', 'wire_gauge', 'gauge',
   'diameter', 'ratio', 'turns_ratio', 'color', 'material', 'size', 'resolution', 'platform', 'mcu', 'dimensions',
-  'thickness',
+  'thickness', 'width', 'chip', 'connector',
 ]);
 const NAME_NUMBER_SUFFIX: Record<string, string> = {
   pins: ' pin', positions: ' poli', poles: ' poli', conductors: ' fili', channels: ' ch', layers: ' strati',
-  cells: ' celle', resolution: ' bit', turns: ' giri', steps_per_rev: ' passi',
+  cells: ' celle', resolution: ' bit', turns: ' giri', elements: ' res', pulses_per_rev: ' imp', steps_per_rev: ' passi',
 };
 /** Longer texts are descriptions, not something you recognise a part by. */
 const NAME_TEXT_MAX = 30;

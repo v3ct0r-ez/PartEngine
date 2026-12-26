@@ -6,7 +6,7 @@ test.use({ storageState: ADMIN_STATE });
 
 /** Follows the example shown on the page ("Come creare una categoria"). */
 test('creating a category: tips, proposed slug and keys, automatic names', async ({ page }) => {
-  const name = `Quarzi ${Date.now()}`;
+  const name = `Pannelli ${Date.now()}`;
   const slug = name.toLowerCase().replace(' ', '_');
   await page.goto('/categories');
   const tip = page.locator('[data-tip]');
@@ -30,8 +30,8 @@ test('creating a category: tips, proposed slug and keys, automatic names', async
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
 
-  await page.getByLabel('Gruppo', { exact: true }).selectOption({ label: 'Componenti passivi' });
-  await page.getByLabel('Prefisso codice').fill('y');
+  await page.getByLabel('Gruppo', { exact: true }).selectOption({ label: 'Alimentazione' });
+  await page.getByLabel('Prefisso codice').fill('pv');
   const { violations } = await new AxeBuilder({ page }).include('main form').analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
   await page.getByRole('button', { name: '+ Crea' }).click();
@@ -40,30 +40,30 @@ test('creating a category: tips, proposed slug and keys, automatic names', async
   const add = page.getByRole('button', { name: '+ Parametro' });
   const key = page.getByLabel('Chiave', { exact: true });
   // Same label and unit as a built-in parameter: its key is proposed.
-  await page.getByLabel('Etichetta', { exact: true }).fill('Frequenza');
-  await page.getByLabel('Unità', { exact: true }).fill('MHz');
-  await expect(page.getByText('scrivi Hz invece di MHz')).toBeVisible();
-  await page.getByLabel('Unità', { exact: true }).fill('Hz');
+  await page.getByLabel('Etichetta', { exact: true }).fill('Potenza');
+  await page.getByLabel('Unità', { exact: true }).fill('mW');
+  await expect(page.getByText('scrivi W invece di mW')).toBeVisible();
+  await page.getByLabel('Unità', { exact: true }).fill('W');
   await expect(page.getByText('invece di')).toBeHidden();
-  await expect(key).toHaveValue('frequency');
+  await expect(key).toHaveValue('power');
   await page.getByLabel('obbligatorio').check();
   await add.click();
-  await expect(page.getByRole('cell', { name: 'frequency', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'power', exact: true })).toBeVisible();
 
-  await page.getByLabel('Etichetta', { exact: true }).fill('Capacità di carico');
-  await page.getByLabel('Unità', { exact: true }).fill('F');
-  await expect(key).toHaveValue('capacita_di_carico');
+  await page.getByLabel('Etichetta', { exact: true }).fill('Corrente di cortocircuito');
+  await page.getByLabel('Unità', { exact: true }).fill('A');
+  await expect(key).toHaveValue('corrente_di_cortocircuito');
   await add.click();
-  await expect(page.getByRole('cell', { name: 'capacita_di_carico' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'corrente_di_cortocircuito' })).toBeVisible();
 
   await page.goto('/components');
   await page.getByRole('button', { name: /Nuovo componente|Nuovo/ }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/^Categoria/).selectOption({ label: name });
-  await dialog.getByLabel(/^Frequenza/).fill('16M');
-  await dialog.getByLabel(/^Capacità di carico/).fill('18p');
-  await expect(dialog.getByLabel(/^Nome/)).toHaveValue(`${name} 16MHz 18pF`);
-  await expect(dialog.getByLabel(/^Codice interno/)).toHaveValue('Y-16MHZ-18PF');
+  await dialog.getByLabel(/^Potenza/).fill('2');
+  await dialog.getByLabel(/^Corrente di cortocircuito/).fill('350m');
+  await expect(dialog.getByLabel(/^Nome/)).toHaveValue(`${name} 2W 350mA`);
+  await expect(dialog.getByLabel(/^Codice interno/)).toHaveValue('PV-2W-350MA');
   // Escape closes the tip first, and the dialog only when no tip is open.
   await dialog.getByRole('img', { name: /^Decide quali parametri/ }).focus();
   await expect(tip).toBeVisible();

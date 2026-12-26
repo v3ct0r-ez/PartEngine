@@ -27,18 +27,18 @@ const FIELD_TYPES: FieldType[] = ['STRING', 'TEXT', 'NUMBER', 'QUANTITY', 'BOOLE
 const inp = 'rounded border border-border bg-background px-2 py-1.5 text-sm';
 
 const TIP = {
-  kind: 'Categoria: contiene i componenti e ha i suoi parametri (es. Quarzi).\nGruppo: riunisce più categorie e non contiene componenti (es. Componenti passivi).',
-  name: 'Il nome che vedi negli elenchi, al plurale come le altre categorie. È anche l’inizio del nome automatico dei componenti: «Quarzi 16MHz HC49».',
+  kind: 'Categoria: contiene i componenti e ha i suoi parametri (es. Pannelli solari).\nGruppo: riunisce più categorie e non contiene componenti (es. Componenti passivi).',
+  name: 'Il nome che vedi negli elenchi, al plurale come le altre categorie. È anche l’inizio del nome automatico dei componenti: «Pannelli solari 2W 350mA».',
   groupName: 'Il titolo sotto cui compaiono le categorie, es. Componenti passivi.',
-  slug: 'Identificativo interno, unico e non modificabile dopo la creazione. Solo lettere minuscole senza accenti, numeri e _ (es. quarzi). Viene proposto dal nome: di solito va bene così.',
+  slug: 'Identificativo interno, unico e non modificabile dopo la creazione. Solo lettere minuscole senza accenti, numeri e _ (es. pannelli_solari). Viene proposto dal nome: di solito va bene così.',
   parent: 'Il gruppo sotto cui compare la categoria. Se manca quello giusto, crea prima un elemento di tipo Gruppo.',
-  prefix: 'Le lettere con cui iniziano i codici automatici dei componenti: Y → Y-16MHZ-HC49. Usa la sigla degli schemi elettrici: R resistori, C condensatori, L induttori, D diodi, Q transistor, U integrati, J connettori, K relè, Y quarzi. Più categorie possono avere lo stesso prefisso.',
+  prefix: 'Le lettere con cui iniziano i codici automatici dei componenti: PV → PV-2W-350MA. Usa la sigla degli schemi elettrici: R resistori, C condensatori, L induttori, D diodi, Q transistor, U integrati, J connettori, K relè, Y quarzi. Più categorie possono avere lo stesso prefisso.',
   label: 'Il nome del parametro che vedi nella scheda del componente e nei filtri, es. Frequenza.',
   key: 'Identificativo interno del parametro, non modificabile dopo. Viene proposto dall’etichetta; se un’altra categoria ha già lo stesso parametro, viene ripresa la sua chiave, così la ricerca li tratta allo stesso modo.\nPer il contenitore usa footprint o package: sono le chiavi che riempiono la colonna Footprint.',
   type: 'Quantità con unità: valori come 10k, 100nF, 16MHz. Si filtra per intervallo.\nNumero: senza unità, es. numero di pin.\nElenco: scelta tra valori fissi, es. SMD, THT.\nTesto breve / Testo: testo libero.\nSì/No: casella da spuntare.\n\nQuantità ed elenchi entrano nel nome e nel codice automatici dei componenti; testi e numeri solo se obbligatori o se identificano il pezzo (contenitore, filettatura, numero di pin…).',
   unit: 'L’unità di base, senza prefissi: Ω, F, H, V, A, W, Hz (oppure %, °C, Ah, bit/s…). Scrivi A e non mA: quando compili il componente puoi scrivere 100m o 100mA e il valore viene convertito.',
   options: 'I valori tra cui scegliere, separati da virgola: SMD, THT. Nel componente si potranno usare solo questi.',
-  required: 'Il componente non si può salvare finché questo parametro è vuoto. Usalo solo per il dato che lo identifica, es. la frequenza di un quarzo.',
+  required: 'Il componente non si può salvare finché questo parametro è vuoto. Usalo solo per il dato che lo identifica, es. la potenza di un pannello solare.',
 };
 
 /** "mA" → "A": quantities are stored in base units, the prefix goes in the value. */
@@ -92,7 +92,7 @@ export default function CategoriesPage() {
           </select>
         </Field>
         <Field label="Nome" hint={kind === 'group' ? TIP.groupName : TIP.name}>
-          <input className={`${inp} w-48`} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'group' ? 'es. Componenti passivi' : 'es. Quarzi'} />
+          <input className={`${inp} w-48`} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'group' ? 'es. Componenti passivi' : 'es. Pannelli solari'} />
         </Field>
         <Field label="Slug" hint={TIP.slug}>
           <input className={`${inp} w-44 font-mono`} value={slug} placeholder="dal nome"
@@ -117,11 +117,11 @@ export default function CategoriesPage() {
       </form>
 
       <details className="rounded-lg border border-border px-4 py-3 text-sm">
-        <summary className="cursor-pointer font-medium">Come creare una categoria: esempio con i quarzi</summary>
+        <summary className="cursor-pointer font-medium">Come creare una categoria: esempio con i pannelli solari</summary>
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted-foreground">
-          <li>Crea la categoria: nome <b>Quarzi</b>, slug <b>quarzi</b> (proposto dal nome), gruppo <b>Componenti passivi</b>, prefisso <b>Y</b>.</li>
-          <li>Selezionala nell’elenco qui sotto e aggiungi i parametri, dal più importante: <b>Frequenza</b> (quantità, unità Hz, obbligatorio), <b>Capacità di carico</b> (quantità, unità F), <b>Montaggio</b> (elenco: SMD, THT).</li>
-          <li>Crea un componente nella nuova categoria: scrivendo 16M e 18p, nome e codice diventano <b>Quarzi 16MHz 18pF</b> e <b>Y-16MHZ-18PF</b>.</li>
+          <li>Crea la categoria: nome <b>Pannelli solari</b>, slug <b>pannelli_solari</b> (proposto dal nome), gruppo <b>Alimentazione</b>, prefisso <b>PV</b>.</li>
+          <li>Selezionala nell’elenco qui sotto e aggiungi i parametri, dal più importante: <b>Potenza</b> (quantità, unità W, obbligatorio), <b>Corrente di cortocircuito</b> (quantità, unità A), <b>Tipo</b> (elenco: Monocristallino, Policristallino).</li>
+          <li>Crea un componente nella nuova categoria: scrivendo 2 e 350m, nome e codice diventano <b>Pannelli solari 2W 350mA</b> e <b>PV-2W-350MA</b>.</li>
         </ol>
       </details>
 

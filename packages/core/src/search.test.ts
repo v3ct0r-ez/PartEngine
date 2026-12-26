@@ -55,6 +55,7 @@ describe('category words', () => {
   const live = buildCategoryKeywords(taxonomyLeaves());
   it.each([
     ['regolatore 3.3V', 'ldo'], ['vite M3', 'screws'], ['motore 12V', 'motors'], ['pulsante', 'push_buttons'],
+    ['quarzo 16MHz', 'crystals'], ['ponte', 'bridge_rectifiers'], ['batterie', 'batteries'], ['bms', 'bms'], ['NTC 10k', 'thermistors'],
     ['ventola', 'fans'], ['boost 5V', 'boost_converters'], ['triac', 'thyristors'], ['resistenza 10k', 'resistors'],
   ])('"%s" is %s', (q, slug) => {
     expect(parseSearchQuery(q, { categoryKeywords: live }).category).toBe(slug);
@@ -66,6 +67,12 @@ describe('category words', () => {
       if (found) expect(slugs.has(found), word).toBe(true);
     }
     expect(parseSearchQuery('fpga').text).toEqual(['fpga']);
+  });
+  it('a word shared by several categories does not pick one of them', () => {
+    const q = parseSearchQuery('moduli', { categoryKeywords: live });
+    expect([q.category, q.text]).toEqual([undefined, ['moduli']]);
+    expect(parseSearchQuery('NTC 10k', { categoryKeywords: live }).params).toEqual({ resistance: 10_000 });
+    expect(parseSearchQuery('quarzo 16M', { categoryKeywords: live }).params).toEqual({ frequency: 16e6 });
   });
   it('a deleted category no longer captures its words', () => {
     const without = buildCategoryKeywords(taxonomyLeaves().filter((c) => c.slug !== 'fans'));

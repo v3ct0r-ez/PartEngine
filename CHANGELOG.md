@@ -19,6 +19,10 @@ All notable changes to PartEngine are documented here. Versions follow
 - **Esporta magazzino**: nuovo pulsante in Impostazioni che salva tutto (dati, utenti e allegati) in
   un unico file, per esempio prima di formattare il PC. "Importa" lo ripristina, anche dalla
   schermata del primo avvio.
+- **16 nuove categorie**, anche nei magazzini esistenti: Termistori, Varistori, Reti resistive, Quarzi e
+  risonatori, Ponti raddrizzatori, IGBT, Comparatori, Timer e orologi (RTC), Oscillatori, Moduli
+  DC/DC, Portabatterie, Zoccoli IC, Moduli e breakout, Antenne, Encoder e joystick, Buzzer e
+  altoparlanti (nel nuovo gruppo Audio).
 - **Parametri delle categorie predefinite** rivisti, anche nei magazzini esistenti: tensione minima e
   massima per integrati, sensori e moduli; formato per induttori, ferriti, trimmer e fusibili; testa e
   impronta per le viti; più scelte per LED, condensatori, batterie, diodi, sensori, relè e moduli
@@ -44,8 +48,9 @@ All notable changes to PartEngine are documented here. Versions follow
 - Servizio API aggiornato a NestJS 11 ed Express 5: chiude l'ultima vulnerabilità nota.
 
 ### Note
-- Le nuove categorie predefinite delle prossime versioni arriveranno anche ai magazzini esistenti:
-  si aggiungono solo quelle mancanti e le tue non vengono toccate.
+- Le nuove categorie predefinite, di questa e delle prossime versioni, arrivano anche ai magazzini
+  esistenti: si aggiungono solo quelle mancanti e le tue non vengono toccate. Se ne elimini una, non
+  torna; se ne hai già una con lo stesso nome, resta la tua.
 - I parametri predefiniti che hai modificato restano come li hai lasciati, e quelli che contengono
   dati non vengono tolti: per esempio "Tensione", se l'hai già usata, resta accanto a minima e massima.
 - Database: aggiunta una tabella di servizio e aggiornati i parametri predefiniti, in automatico al

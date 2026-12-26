@@ -64,6 +64,21 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'ferrites', name: 'Ferriti', codePrefix: 'FB', fields: [
         Q('impedance', 'Impedenza @100MHz', 'Ω'), Q('current_rated', 'Corrente nominale', 'A'), Q('dcr', 'DCR', 'Ω'),
         EN('footprint', 'Footprint', FOOTPRINT) ] },
+      { slug: 'thermistors', name: 'Termistori NTC/PTC', codePrefix: 'RT', fields: [
+        EN('type', 'Tipo', ['NTC', 'PTC'], true), Q('resistance', 'Resistenza a 25 °C', 'Ω', true), Q('beta', 'Beta', 'K'),
+        Q('tolerance', 'Tolleranza', '%'), EN('mount', 'Montaggio', MOUNT), ST('package', 'Formato') ] },
+      { slug: 'varistors', name: 'Varistori', codePrefix: 'MOV', fields: [
+        Q('voltage', 'Tensione di lavoro', 'V', true), Q('clamping_voltage', 'Tensione di clamp', 'V'),
+        Q('energy', 'Energia', 'J'), Q('surge_current', 'Corrente di picco', 'A'), ST('diameter', 'Diametro'),
+        EN('mount', 'Montaggio', MOUNT) ] },
+      { slug: 'resistor_networks', name: 'Reti resistive', codePrefix: 'RN', fields: [
+        Q('resistance', 'Valore', 'Ω', true), NU('elements', 'Numero di resistori'),
+        EN('circuit', 'Schema', ['Isolati', 'Comune', 'Terminazione']), Q('tolerance', 'Tolleranza', '%'),
+        Q('power', 'Potenza', 'W'), EN('mount', 'Montaggio', MOUNT), ST('package', 'Package') ] },
+      { slug: 'crystals', name: 'Quarzi e risonatori', codePrefix: 'Y', fields: [
+        EN('type', 'Tipo', ['Quarzo', 'Risonatore ceramico'], true), Q('frequency', 'Frequenza', 'Hz', true),
+        Q('load_capacitance', 'Capacità di carico', 'F'), Q('frequency_tolerance', 'Tolleranza (ppm)', 'ppm'),
+        Q('esr', 'ESR', 'Ω'), EN('mount', 'Montaggio', MOUNT), ST('package', 'Package') ] },
     ],
   },
   {
@@ -90,6 +105,12 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'thyristors', name: 'TRIAC / SCR', codePrefix: 'Q', fields: [
         EN('type', 'Tipo', ['TRIAC', 'SCR', 'DIAC'], true), Q('vdrm', 'VDRM', 'V'), Q('it_rms', 'Corrente IT(rms)', 'A'),
         Q('igt', 'Corrente gate IGT', 'A'), ST('package', 'Package') ] },
+      { slug: 'bridge_rectifiers', name: 'Ponti raddrizzatori', codePrefix: 'BR', fields: [
+        Q('vr_reverse', 'Tensione inversa Vr', 'V'), Q('if_forward', 'Corrente diretta If', 'A'),
+        Q('vf', 'Tensione diretta Vf', 'V'), EN('phases', 'Fasi', ['Monofase', 'Trifase']), ST('package', 'Package') ] },
+      { slug: 'igbts', name: 'IGBT', codePrefix: 'Q', fields: [
+        Q('vces', 'VCE', 'V'), Q('ic', 'Corrente IC', 'A'), Q('vce_sat', 'VCE(sat)', 'V'), Q('power', 'Potenza', 'W'),
+        BO('integrated_diode', 'Diodo integrato'), ST('package', 'Package') ] },
     ],
   },
   {
@@ -110,6 +131,16 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'op_amps', name: 'Amplificatori operazionali', codePrefix: 'U', fields: [
         NU('channels', 'Canali'), Q('gbw', 'Banda guadagno', 'Hz'), ST('slew_rate', 'Slew rate'),
         ...SUPPLY, Q('input_offset', 'Offset ingresso', 'V'), ST('package', 'Package') ] },
+      { slug: 'comparators', name: 'Comparatori', codePrefix: 'U', fields: [
+        NU('channels', 'Canali'), ...SUPPLY, EN('output_type', 'Tipo uscita', ['Open collector', 'Open drain', 'Push-pull']),
+        Q('propagation_delay', 'Ritardo di propagazione', 's'), Q('input_offset', 'Offset ingresso', 'V'), ST('package', 'Package') ] },
+      { slug: 'timers_rtc', name: 'Timer e orologi (RTC)', codePrefix: 'U', fields: [
+        EN('type', 'Tipo', ['Timer', 'RTC', 'Timer programmabile'], true), EN('interface', 'Interfaccia', ['I2C', 'SPI']),
+        ...SUPPLY, BO('battery_backup', 'Batteria tampone'), ST('package', 'Package') ] },
+      { slug: 'oscillators', name: 'Oscillatori', codePrefix: 'OSC', fields: [
+        EN('type', 'Tipo', ['XO', 'TCXO', 'VCXO', 'OCXO', 'MEMS']), Q('frequency', 'Frequenza', 'Hz', true), ...SUPPLY,
+        Q('stability', 'Stabilità', 'ppm'), EN('output_type', 'Tipo uscita', ['CMOS', 'TTL', 'Clipped sine', 'LVDS']),
+        ST('package', 'Package') ] },
       { slug: 'drivers_interfaces', name: 'Driver e interfacce', codePrefix: 'U', fields: [
         ST('function', 'Funzione'), NU('channels', 'Canali'), ...SUPPLY,
         Q('data_rate', 'Velocità dati', 'bit/s'), ST('package', 'Package') ] },
@@ -128,6 +159,10 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'acdc_supplies', name: 'Alimentatori AC/DC', codePrefix: 'PS', fields: [
         Q('input_voltage', 'Tensione ingresso', 'V'), Q('output_voltage', 'Tensione uscita', 'V'),
         Q('output_current', 'Corrente uscita', 'A'), Q('power', 'Potenza', 'W'), Q('efficiency', 'Efficienza', '%') ] },
+      { slug: 'dcdc_modules', name: 'Moduli DC/DC', codePrefix: 'PS', fields: [
+        EN('type', 'Tipo', ['Step-down', 'Step-up', 'Step-up/down', 'Invertente']), Q('vin_min', 'Vin min', 'V'),
+        Q('vin_max', 'Vin max', 'V'), Q('vout', 'Vout', 'V'), Q('iout', 'Iout', 'A'), BO('adjustable', 'Regolabile'),
+        BO('isolated', 'Isolato'), ST('dimensions', 'Dimensioni') ] },
       { slug: 'buck_converters', name: 'Convertitori Buck (Step-Down)', codePrefix: 'U', fields: [
         Q('vin_min', 'Vin min', 'V'), Q('vin_max', 'Vin max', 'V'), Q('vout', 'Vout', 'V'), Q('iout', 'Iout', 'A'),
         Q('efficiency', 'Efficienza', '%'), Q('fsw', 'Freq. switching', 'Hz'), BO('enable', 'Enable'),
@@ -151,6 +186,10 @@ export const TAXONOMY: TaxonomyGroup[] = [
         EN('chemistry', 'Chimica', ['Li-ion', 'LiPo', 'LiFePO4', 'NiMH', 'NiCd', 'Alcalina', 'Litio primaria', 'Piombo']),
         Q('voltage', 'Tensione', 'V'), Q('capacity', 'Capacità', 'Ah'), BO('rechargeable', 'Ricaricabile'),
         ST('form_factor', 'Formato') ] },
+      // "mounting", not "mount": it tells two holders apart, so it goes in the name.
+      { slug: 'battery_holders', name: 'Portabatterie', codePrefix: 'BH', fields: [
+        ST('form_factor', 'Formato'), NU('cells', 'Numero di celle'),
+        EN('mounting', 'Montaggio', ['SMD', 'THT', 'A pannello', 'Con fili']) ] },
     ],
   },
   {
@@ -169,6 +208,9 @@ export const TAXONOMY: TaxonomyGroup[] = [
         BO('shielded', 'Schermato'), Q('voltage_rating', 'Tensione nominale', 'V') ] },
       { slug: 'adapters', name: 'Adattatori', codePrefix: 'J', fields: [
         ST('type', 'Tipo'), EN('gender', 'Genere', ['Maschio', 'Femmina', 'M-F']) ] },
+      { slug: 'ic_sockets', name: 'Zoccoli IC', codePrefix: 'XU', fields: [
+        EN('type', 'Tipo', ['DIP', 'DIP a tulipano', 'SIP', 'PLCC', 'ZIF']), NU('pins', 'Numero pin'),
+        ST('pitch', 'Passo'), ST('width', 'Distanza tra le file'), EN('mount', 'Montaggio', MOUNT) ] },
     ],
   },
   {
@@ -188,6 +230,12 @@ export const TAXONOMY: TaxonomyGroup[] = [
         EN('interface', 'Interfaccia', ['UART', 'USB', 'SPI']), ...SUPPLY ] },
       { slug: 'dev_boards', name: 'Schede di sviluppo', codePrefix: 'DEV', fields: [
         ST('platform', 'Piattaforma'), ST('mcu', 'MCU'), ST('connectivity', 'Connettività'), ...SUPPLY ] },
+      { slug: 'breakout_modules', name: 'Moduli e breakout', codePrefix: 'MOD', fields: [
+        ST('function', 'Funzione'), ST('chip', 'Chip'),
+        EN('interface', 'Interfaccia', ['I2C', 'SPI', 'UART', 'USB', 'Analogico', 'Digitale']), ...SUPPLY ] },
+      { slug: 'antennas', name: 'Antenne', codePrefix: 'ANT', fields: [
+        EN('type', 'Tipo', ['Stilo', 'Filare', 'PCB', 'Ceramica', 'Flessibile']), Q('frequency', 'Frequenza', 'Hz'),
+        ST('connector', 'Connettore'), Q('gain', 'Guadagno', 'dBi') ] },
     ],
   },
   {
@@ -217,10 +265,24 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { slug: 'push_buttons', name: 'Pulsanti', codePrefix: 'S', fields: [
         EN('type', 'Tipo', ['Tattile', 'Momentaneo', 'Bistabile']), Q('current_rating', 'Corrente nominale', 'A'),
         ST('dimensions', 'Dimensioni'), ST('actuation_force', 'Forza attuazione'), EN('mount', 'Montaggio', MOUNT) ] },
+      { slug: 'encoders', name: 'Encoder e joystick', codePrefix: 'ENC', fields: [
+        EN('type', 'Tipo', ['Encoder incrementale', 'Encoder assoluto', 'Joystick'], true),
+        NU('pulses_per_rev', 'Impulsi per giro'), BO('push_button', 'Con pulsante'), ST('dimensions', 'Dimensioni'),
+        EN('mount', 'Montaggio', MOUNT) ] },
       { slug: 'fuses', name: 'Fusibili', codePrefix: 'F', fields: [
         Q('current_rating', 'Corrente nominale', 'A'), Q('voltage_rating', 'Tensione nominale', 'V'),
         EN('type', 'Tipo', ['Rapido', 'Ritardato', 'PTC resettabile']),
         EN('form_factor', 'Formato', ['5x20 mm', '6.3x32 mm', 'Lama', 'SMD', 'Radiale']), EN('mount', 'Montaggio', MOUNT) ] },
+    ],
+  },
+  {
+    slug: 'audio',
+    name: 'Audio',
+    categories: [
+      { slug: 'buzzers_speakers', name: 'Buzzer e altoparlanti', codePrefix: 'LS', fields: [
+        EN('type', 'Tipo', ['Buzzer attivo', 'Buzzer passivo', 'Altoparlante', 'Capsula piezo'], true),
+        Q('voltage', 'Tensione', 'V'), Q('impedance', 'Impedenza', 'Ω'), Q('power', 'Potenza', 'W'),
+        Q('frequency', 'Frequenza', 'Hz'), ST('dimensions', 'Dimensioni'), EN('mount', 'Montaggio', MOUNT) ] },
     ],
   },
   {
