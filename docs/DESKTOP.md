@@ -124,7 +124,20 @@ Flow (same notify + one-click model as the rest of PartEngine):
   on desktop, or the server-side `/updates/apply` endpoint on web — one component, both modes.
 - `publish: { provider: github }` in `electron-builder.yml` is what the updater queries and what
   makes the build emit `latest.yml`. Releases must be tagged `vX.Y.Z` with the artifacts attached.
+- The feed is the public repository **`PartEngine-releases`** (since 1.0.6). Up to 1.0.5 it was this one.
 - `tools/update-verifier` continues to verify the version-detection logic.
+
+## Publishing a release
+
+The code is in this repository (private), the releases in **`v3ct0r-ez/PartEngine-releases`** (public):
+GitHub cannot make only the releases of a repository public. Pushing a tag `vX.Y.Z` here builds the
+installer and publishes it there. `scripts/sources.cjs` keeps sources, tests and source maps out of the
+package, and `after-pack.cjs` fails the build if any is left. The compiled JavaScript is still readable.
+
+The `GITHUB_TOKEN` of a workflow can only write to its own repository, so publishing needs the
+**`RELEASES_TOKEN`** secret (Settings → Secrets and variables → Actions): a fine-grained personal access
+token for `PartEngine-releases` only, with *Contents: Read and write*. When it expires, the `can-publish`
+job fails before the build: create a new one and replace the secret.
 
 ## Troubleshooting — "nothing happens" on launch
 

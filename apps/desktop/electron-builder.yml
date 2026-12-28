@@ -30,6 +30,7 @@ asar: false
 # MUST be packaged.
 files:
   - dist/**/*
+  - '!dist/**/*.map'
   - static/**/*
   - '!static/release-notes.md' # only read by electron-builder (→ latest.yml)
   - package.json
@@ -45,10 +46,11 @@ extraResources:
     to: app.web
 
 # electron-updater reads this to find updates (and the build emits latest.yml).
+# A public repository with the releases only: the one with the code is private.
 publish:
   provider: github
   owner: v3ct0r-ez
-  repo: PartEngine
+  repo: PartEngine-releases
   # Publish the GitHub Release directly (the default is a draft, which
   # electron-updater ignores — clients would never see the update).
   releaseType: release

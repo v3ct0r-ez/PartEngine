@@ -3,6 +3,16 @@
 All notable changes to PartEngine are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.6] — 2026-12-28
+
+### Novità
+- **Aggiornamenti da una pagina dedicata**: da questa versione il programma li cerca nella pagina
+  pubblica PartEngine-releases. Nell'uso non cambia nulla, ma questa versione va installata: la 1.0.5 e
+  le precedenti non troverebbero più quelle nuove.
+
+### Correzioni
+- L'installer contiene solo i file che servono al programma.
+
 ## [1.0.5] — 2026-12-26
 
 ### Novità

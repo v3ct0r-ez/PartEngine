@@ -3,6 +3,7 @@
 // was green, because the packaged copy came from somewhere else.
 const fs = require('node:fs');
 const path = require('node:path');
+const sources = require('./sources.cjs');
 
 const PATCHED = ['node_modules/embedded-postgres/dist/index.js'];
 
@@ -20,5 +21,9 @@ module.exports = async function afterPack(context) {
       throw new Error(`app-builder-lib ${file} is missing its pnpm patch (see patches/)`);
     }
   }
+  // The releases are public, the code is not: up to 1.0.5 the API sources were inside.
+  const leaked = sources.find(path.join(context.appOutDir, 'resources'));
+  if (leaked.length) throw new Error(`source files in the package:\n  ${leaked.slice(0, 10).join('\n  ')}`);
+  console.log('  ✓ no source files in the package');
   console.log('  ✓ pnpm patches verified in the package and installer templates');
 };

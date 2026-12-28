@@ -8,7 +8,8 @@
  *   1. copies the generated Prisma client (.prisma) into the deployed API
  *      node_modules — `prisma generate` writes it into the pnpm store, and
  *      `pnpm deploy` doesn't carry generated (untracked) output;
- *   2. stages the Next.js standalone web bundle.
+ *   2. stages the Next.js standalone web bundle;
+ *   3. removes our own sources: the installer is public, the code is not.
  *
  * Build order (see .github/workflows/desktop-release.yml):
  *   pnpm --filter @partengine/api prisma:generate
@@ -20,6 +21,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sources from './sources.cjs';
 
 function countSymlinks(dir) {
   let n = 0;
@@ -94,5 +96,14 @@ if (existsSync(apiNm)) {
 copy(join(repo, 'apps/web/.next/standalone'), join(staging, 'web'));
 copy(join(repo, 'apps/web/.next/static'), join(staging, 'web/apps/web/.next/static'));
 copy(join(repo, 'apps/web/public'), join(staging, 'web/apps/web/public'));
+
+// 4) `pnpm deploy` takes the whole API package along: sources, tests, configs.
+// Only what runs is shipped (after-pack.cjs checks the finished package).
+for (const extra of ['src', 'test', 'nest-cli.json', 'tsconfig.json', 'vitest.config.ts', 'pnpm-lock.yaml']) {
+  rmSync(join(staging, 'api', extra), { recursive: true, force: true });
+}
+const removed = sources.find(staging);
+for (const file of removed) rmSync(file);
+console.log(`✓ no sources in the bundle (${removed.length} more files removed)`);
 
 console.log('\nStaging complete. Now run: pnpm --filter @partengine/desktop dist:win');

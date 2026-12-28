@@ -113,7 +113,7 @@ function runLogic() {
 function runMock(args: Record<string, string | boolean>) {
   const port = Number(args.port ?? 8788);
   const tag = String(args.version ?? 'v9.9.9');
-  const repo = String(args.repo ?? 'v3ct0r-ez/PartEngine');
+  const repo = String(args.repo ?? 'v3ct0r-ez/PartEngine-releases');
 
   const server = http.createServer((req, res) => {
     if (req.url?.endsWith('/releases/latest')) {

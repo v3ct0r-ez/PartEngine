@@ -8,7 +8,7 @@ import { parseReleaseNotes } from '@partengine/core';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 
-const RELEASE_URL = 'https://github.com/v3ct0r-ez/PartEngine/releases/tag/v';
+const RELEASE_URL = 'https://github.com/v3ct0r-ez/PartEngine-releases/releases/tag/v';
 
 /**
  * Update notice — notify + one-click apply, in both deployment modes:

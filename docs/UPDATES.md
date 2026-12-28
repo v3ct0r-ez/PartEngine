@@ -41,7 +41,7 @@ backup taken first), while still being a single click rather than a manual redep
 
 ```
 APP_VERSION="0.1.0"                 # running version (compared against releases)
-UPDATE_GITHUB_REPO="v3ct0r-ez/PartEngine"
+UPDATE_GITHUB_REPO="v3ct0r-ez/PartEngine-releases"  # public, releases only
 GITHUB_TOKEN=""                     # optional: higher rate limit / private repos
 UPDATE_CHECK_INTERVAL_MIN="360"     # background poll cadence (0 = off)
 UPDATE_ALLOW_APPLY="false"          # must be true to permit self-apply

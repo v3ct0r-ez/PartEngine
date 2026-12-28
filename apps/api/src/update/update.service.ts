@@ -29,8 +29,8 @@ export class UpdateService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(UpdateService.name);
   private timer?: NodeJS.Timeout;
 
-  private readonly currentVersion = process.env.APP_VERSION ?? '1.0.5';
-  private readonly repo = process.env.UPDATE_GITHUB_REPO ?? 'v3ct0r-ez/PartEngine';
+  private readonly currentVersion = process.env.APP_VERSION ?? '1.0.6';
+  private readonly repo = process.env.UPDATE_GITHUB_REPO ?? 'v3ct0r-ez/PartEngine-releases';
   // Overridable so a test harness (tools/update-verifier) can point the checker
   // at a local mock release server for true end-to-end verification.
   private readonly apiBase = process.env.UPDATE_GITHUB_API_BASE ?? 'https://api.github.com';

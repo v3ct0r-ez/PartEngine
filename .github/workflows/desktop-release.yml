@@ -1,8 +1,10 @@
 name: Desktop Release (Windows .exe)
 
 # Builds the all-in-one Windows installer + portable .exe on a Windows runner.
-#  - push a tag vX.Y.Z  → builds and PUBLISHES to the matching GitHub Release
-#                          (electron-updater then serves it to installed clients)
+#  - push a tag vX.Y.Z  → builds and PUBLISHES a release in the public repository
+#                          PartEngine-releases (electron-updater then serves it
+#                          to installed clients). Needs the RELEASES_TOKEN secret:
+#                          see docs/DESKTOP.md, "Publishing a release".
 #  - manual dispatch     → builds and uploads the .exe as a workflow artifact
 #                          (download from the run page; no release published)
 on:
@@ -11,20 +13,36 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # required to publish release assets
+  contents: write # only for the copy in this repository, while it is public
 
 # Opt JavaScript actions into Node 24 (Node 20 is deprecated on GitHub runners).
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  RELEASES_REPO: ${{ github.repository_owner }}/PartEngine-releases
 
 jobs:
+  # Before spending minutes on a build that could not be published.
+  can-publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::error::The RELEASES_TOKEN secret is missing (docs/DESKTOP.md)"; exit 1; fi
+          if [ "$(gh api "repos/$RELEASES_REPO" --jq .permissions.push)" != "true" ]; then
+            echo "::error::RELEASES_TOKEN cannot write to $RELEASES_REPO, or it has expired (docs/DESKTOP.md)"; exit 1
+          fi
+
   # Full CI (unit + API integration tests, typecheck, e2e, packaging smoke):
   # nothing is built or published unless it passes.
   ci:
     uses: ./.github/workflows/ci.yml
 
   build-windows:
-    needs: ci
+    needs: [ci, can-publish]
+    # can-publish is skipped on a manual run.
+    if: ${{ !cancelled() && needs.ci.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.can-publish.result) }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,8 +88,8 @@ jobs:
       - name: Build & publish installer
         working-directory: apps/desktop
         env:
-          # electron-builder publishes to the GitHub Release on tag builds.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # electron-builder publishes to PartEngine-releases on tag builds.
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         shell: bash
         run: |
           pnpm build
@@ -84,11 +102,26 @@ jobs:
       - name: Copy the notes to the GitHub release
         if: github.event_name == 'push'
         env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        shell: bash
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$RELEASES_REPO" --notes-file apps/desktop/static/release-notes.md
+
+      # Up to 1.0.5 the installed app looks for updates in this repository. Once it
+      # is private nobody can read them here, and this step stops by itself.
+      - name: Copy the release here too, while this repository is public
+        if: github.event_name == 'push' && !github.event.repository.private
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
-        run: gh release edit "$GITHUB_REF_NAME" --notes-file apps/desktop/static/release-notes.md
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$APP_VERSION" \
+            --notes-file apps/desktop/static/release-notes.md \
+            apps/desktop/release/PartEngine-*.exe apps/desktop/release/PartEngine-*.exe.blockmap apps/desktop/release/latest.yml
 
+      # Not on a tag: the files are in the release, and a private repository has
+      # little artifact storage (an upload is about 370 MB).
       - name: Upload installer artifact
+        if: github.event_name != 'push'
         uses: actions/upload-artifact@v4
         with:
           name: PartEngine-windows
@@ -96,3 +129,4 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/latest.yml
           if-no-files-found: error
+          retention-days: 3
